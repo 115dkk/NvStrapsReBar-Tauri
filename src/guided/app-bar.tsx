@@ -5,7 +5,7 @@ import { formatBytes } from "../configuration-workspace/model";
 import { useDeploymentWorkspaceController } from "../deployment-workspace/context";
 import { useI18n } from "../i18n";
 import { Icon } from "./icons";
-import { useGuidedNavigation } from "./navigation";
+import { navigationLocked, useGuidedNavigation } from "./navigation";
 import { pageAvailable } from "./routing";
 import { StatusChip } from "./ui";
 
@@ -36,12 +36,13 @@ export const ResizableBarChip = () => {
 export const AppBar = () => {
         const { t, locale, setLocale, os } = useI18n();
         const navigation = useGuidedNavigation();
-        const { load, busy, showConfirm, setShowLicenses, licenseButton } = useConfigurationWorkspaceController();
+        const config = useConfigurationWorkspaceController();
+        const { load, setShowLicenses, licenseButton } = config;
         const { view } = useDeploymentWorkspaceController();
         const [open, setOpen] = useState(false);
         const menuButton = useRef<HTMLButtonElement>(null);
         const menu = useRef<HTMLDivElement>(null);
-        const locked = busy || showConfirm || Boolean(view.busyAction) || view.showManual || view.showReboot || view.showConfigurationReboot;
+        const locked = navigationLocked(config, view);
         const hasRecord = Boolean(view.plan);
 
         useEffect(() => {

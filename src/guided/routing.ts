@@ -11,7 +11,9 @@ import type { SystemSnapshot } from "../types";
  * the Rust backend.
  */
 
-export type GuidedPage = "home" | "install" | "bar" | "games" | "changes" | "record" | "profiles" | "external";
+export const GUIDED_PAGES = ["home", "install", "bar", "games", "changes", "record", "profiles", "external"] as const;
+
+export type GuidedPage = (typeof GUIDED_PAGES)[number];
 
 /**
  * Pages that exist only on Windows: per-game settings use NVIDIA's Windows driver API, and the

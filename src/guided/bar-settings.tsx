@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
+import { useEffect, useId, useState, type ReactNode, type Ref, type RefObject } from "react";
 import { formatBytes, formatPciSelector, hasOperationalConfiguration, hex, pciTargetSizes, ruleMatchesGpu } from "../configuration-workspace/model";
 import { useConfigurationWorkspaceController } from "../configuration-workspace/context";
 import { translateMessage, useI18n } from "../i18n";
 import type { ConfigDraft, GpuDevice, GpuRule } from "../types";
+import { Select } from "./select";
 import {
         applyGpuChoice,
         automaticSelector,
@@ -80,21 +81,18 @@ const GpuSizeRow = ({ gpu, draft, devices, disabled, onChoose }: { gpu: GpuDevic
                 <GpuRow name={gpu.name} detail={detail}>
                         <label className="nv-field nv-field-inline">
                                 <span className="nv-label">{t("ui.afterRestart")}</span>
-                                <select
-                                        className="nv-select"
-                                        aria-label={t("ui.gpuSizeFor", { gpu: gpuLabel(t, gpu, devices) })}
+                                <Select
+                                        label={t("ui.gpuSizeFor", { gpu: gpuLabel(t, gpu, devices) })}
                                         value={value}
                                         disabled={disabled}
-                                        onChange={(event) => {
-                                                const next = event.target.value;
-                                                onChoose(next === "auto" || next === "exclude" ? next : Number(next));
-                                        }}
-                                >
-                                        <option value="auto">{choiceText(t, draft, gpu, "auto")}</option>
-                                        {pciTargetSizes.map((size, selector) => <option key={size} value={selector}>{size}</option>)}
-                                        {outside && <option value={String(choice)}>{sizeText(choice as number)}</option>}
-                                        <option value="exclude">{t("ui.barSizeExcluded")}</option>
-                                </select>
+                                        onChange={(next) => onChoose(next === "auto" || next === "exclude" ? next : Number(next))}
+                                        options={[
+                                                { value: "auto", label: choiceText(t, draft, gpu, "auto") },
+                                                ...pciTargetSizes.map((size, selector) => ({ value: String(selector), label: size })),
+                                                ...(outside ? [{ value: String(choice), label: sizeText(choice as number) }] : []),
+                                                { value: "exclude", label: t("ui.barSizeExcluded") },
+                                        ]}
+                                />
                         </label>
                 </GpuRow>
         );
@@ -142,13 +140,21 @@ const AdvancedSettings = ({ draft, patch, setDraft, turing, devices, disabled }:
                                 )}
                                 <div className="nv-field">
                                         <label className="nv-label" htmlFor={`${id}-limit`}>{t("ui.motherboardSizeLimit")}</label>
-                                        <select id={`${id}-limit`} className="nv-select" aria-describedby={`${id}-limit-detail`} value={draft.targetPciBarSize} disabled={disabled} onChange={(event) => patch({ targetPciBarSize: Number(event.target.value) })}>
-                                                <option value="0">{t("ui.defaultNoPciResize")}</option>
-                                                {Array.from({ length: 31 }, (_, index) => <option key={index} value={index + 1}>{formatPciSelector(index + 1)}</option>)}
-                                                <option value="32">{t("ui.anySupportedSize")}</option>
-                                                <option value="64">{t("ui.selectedGpusOnly")}</option>
-                                                <option value="65">{t("ui.gpuStrapsOnly")}</option>
-                                        </select>
+                                        <Select
+                                                id={`${id}-limit`}
+                                                label={t("ui.motherboardSizeLimit")}
+                                                describedBy={`${id}-limit-detail`}
+                                                value={String(draft.targetPciBarSize)}
+                                                disabled={disabled}
+                                                onChange={(next) => patch({ targetPciBarSize: Number(next) })}
+                                                options={[
+                                                        { value: "0", label: t("ui.defaultNoPciResize") },
+                                                        ...Array.from({ length: 31 }, (_, index) => ({ value: String(index + 1), label: formatPciSelector(index + 1) })),
+                                                        { value: "32", label: t("ui.anySupportedSize") },
+                                                        { value: "64", label: t("ui.selectedGpusOnly") },
+                                                        { value: "65", label: t("ui.gpuStrapsOnly") },
+                                                ]}
+                                        />
                                         <span className="nv-supporting" id={`${id}-limit-detail`}>{t("ui.targetPciBarSizeGuidance")}</span>
                                 </div>
                                 <SwitchRow
@@ -181,23 +187,11 @@ const AdvancedSettings = ({ draft, patch, setDraft, turing, devices, disabled }:
         );
 };
 
-const SettingsFile = ({ open }: { open: boolean }) => {
+const SettingsFile = () => {
         const { t } = useI18n();
         const { snap, busy, settingsFile, exportSettings, importSettings } = useConfigurationWorkspaceController();
-        const ref = useRef<HTMLDetailsElement>(null);
-        useEffect(() => {
-                if (!open) return;
-                // After the page moves focus to its heading, move it to the section the user asked for.
-                const frame = requestAnimationFrame(() =>
-                        requestAnimationFrame(() => {
-                                ref.current?.scrollIntoView({ block: "nearest" });
-                                ref.current?.querySelector("summary")?.focus({ preventScroll: true });
-                        }),
-                );
-                return () => cancelAnimationFrame(frame);
-        }, [open]);
         return (
-                <details ref={ref} className="nv-disclosure" data-testid="settings-file" open={open || Boolean(settingsFile) || undefined}>
+                <details className="nv-disclosure" data-testid="settings-file" open={Boolean(settingsFile) || undefined}>
                         <summary><Icon name="chevron" />{t("ui.settingsFileSummary")}</summary>
                         <div className="nv-group nv-disclosure-body">
                                 <p className="nv-supporting">{t("ui.settingsFileHint")}</p>
@@ -335,7 +329,7 @@ export const BarSettingsPage = ({ titleRef }: { titleRef: Ref<HTMLHeadingElement
                                                                 {dirty && report && !report.valid && <Notice title={t("ui.fixBeforeSaving")}>{report.errors.join(" ")}</Notice>}
                                                                 {warnings.map((id) => <Caution key={id}>{t(id)}</Caution>)}
                                                                 {on && <AdvancedSettings draft={draft} patch={patch} setDraft={setDraft} turing={turing} devices={snap.devices} disabled={disabled} />}
-                                                                <SettingsFile open={navigation.settingsFileOpen} />
+                                                                <SettingsFile />
                                                         </>
                                                 ) : (
                                                         <AccessRequired />

@@ -35,11 +35,11 @@ for (const os of systems) {
                 await open(page, "expanded", "en", os);
                 await expect(page.getByRole("heading", { level: 1 })).toHaveText("Resizable BAR is on");
                 await expect(homeRow(page, "BAR Settings")).toBeVisible();
-                await expect(homeRow(page, "Settings backup")).toHaveCount(1);
+                await expect(homeRow(page, "Settings backup")).toHaveCount(0);
                 await expect(homeRow(page, "When you change the BIOS or hardware")).toBeVisible();
                 await expect(homeRow(page, "Turn on for each game")).toHaveCount(linux ? 0 : 1);
                 await expect(homeRow(page, "Without changing the BIOS")).toHaveCount(linux ? 0 : 1);
-                await expect(page.getByTestId("home").locator(".nv-rows > *")).toHaveCount(linux ? 3 : 5);
+                await expect(page.getByTestId("home").locator(".nv-rows > *")).toHaveCount(linux ? 2 : 4);
                 expect(await noHorizontalOverflow(page)).toBe(true);
                 expect(await missingMessages(page)).toEqual([]);
                 await page.screenshot({ path: `${evidence}/${os}-home-expanded-1180.png` });

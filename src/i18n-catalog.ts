@@ -353,8 +353,6 @@ export const messages = {
         "ui.homeRowBarSettingsDetail": { en: "Size for each GPU, and GPUs to leave out", ko: "GPU별 크기, 확장에서 뺄 GPU" },
         "ui.enablePerGame": { en: "Turn on for each game", ko: "게임마다 켜기" },
         "ui.homeRowGamesDetail": { en: "Find a game and switch it on", ko: "게임을 찾아 스위치로 켜기" },
-        "ui.homeRowBackup": { en: "Settings backup", ko: "설정 백업" },
-        "ui.homeRowBackupDetail": { en: "Save to a file or load one", ko: "파일로 저장하거나 불러오기" },
         "ui.changesTitleShort": { en: "When you change the BIOS or hardware", ko: "BIOS나 하드웨어를 바꿀 때" },
         "ui.homeRowChangesDetail": { en: "What to do around a BIOS update, CMOS reset, or GPU change", ko: "BIOS 업데이트, CMOS 초기화, GPU 교체 전후에 할 일" },
         "ui.homeCheckingTitle": { en: "Checking this PC", ko: "PC 상태를 확인하고 있습니다" },

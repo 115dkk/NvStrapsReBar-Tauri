@@ -11,7 +11,8 @@ import { GuidedDialogs } from "./dialogs";
 import { LicensesDialog } from "./licenses-dialog";
 import { Home } from "./home";
 import { InstallPage } from "./install";
-import { GuidedNavigationProvider, initialInstallUi, type GuidedNavigation, type InstallUi } from "./navigation";
+import { GuidedNavigationProvider, initialInstallUi, navigationLocked, type GuidedNavigation, type InstallUi } from "./navigation";
+import { usePageHistory } from "./page-history";
 import { ExternalBootPage } from "./external-boot";
 import { GamesPage } from "./games";
 import { BarPage, ChangesPage, ProfilesPage, RecordPage } from "./pages";
@@ -24,38 +25,45 @@ import { installInProgress, resolvePage, type GuidedPage, type InstallScreen } f
  */
 export const GuidedApp = ({ snapshot }: { snapshot: SystemSnapshot }) => {
         const { t, locale, os } = useI18n();
-        const { showLicenses, closeLicenses, licenseButton } = useConfigurationWorkspaceController();
+        const config = useConfigurationWorkspaceController();
+        const { showLicenses, closeLicenses, licenseButton } = config;
         // The session survives page changes; a new system snapshot still replaces it.
         const deployment = useDeploymentWorkspace(snapshot);
         const { view, commands } = deployment;
         // A restart in the middle of the external route opens that page again.
-        const [chosenPage, setChosenPage] = useState<GuidedPage | null>(() => (shouldResumeExternal() ? "external" : null));
-        const [settingsFileOpen, setSettingsFileOpen] = useState(false);
+        const [firstPage] = useState<GuidedPage | null>(() => (shouldResumeExternal() ? "external" : null));
+        const [chosenPage, setChosenPage] = useState(firstPage);
         const [installUi, setInstallUiState] = useState<InstallUi>(initialInstallUi);
         const [screen, setScreen] = useState<InstallScreen | null>(null);
         const titleRef = useRef<HTMLHeadingElement>(null);
         const automatic: GuidedPage = installInProgress(view) || installUi.startNew ? "install" : "home";
         // Games and the external route exist only on Windows; elsewhere they open home.
         const page = resolvePage(chosenPage ?? automatic, os);
+        const shownPage = useRef(page);
+        useEffect(() => {
+                shownPage.current = page;
+        }, [page]);
+        const push = usePageHistory(firstPage, navigationLocked(config, view), setChosenPage);
 
         // Once an install is under way it keeps the window, also while a refresh reloads the records.
         useEffect(() => {
                 if (chosenPage === null && automatic === "install") setChosenPage("install");
         }, [chosenPage, automatic]);
-        const go = useCallback((next: GuidedPage, options?: { settingsFile?: boolean }) => {
+        const go = useCallback((next: GuidedPage) => {
+                if (next !== shownPage.current) push(next, shownPage.current);
                 setChosenPage(next);
-                setSettingsFileOpen(Boolean(options?.settingsFile));
-        }, []);
+        }, [push]);
         const setInstallUi = useCallback((patch: Partial<InstallUi>) => setInstallUiState((current) => ({ ...current, ...patch })), []);
         const startNewPreparation = useCallback(() => {
                 commands.setFirmwarePath("");
                 commands.setRouteConfirmed(false);
                 setInstallUiState({ ...initialInstallUi, startNew: true, startNewCreations: view.profileCreations });
+                if (shownPage.current !== "install") push("install", shownPage.current);
                 setChosenPage("install");
-        }, [commands, view.profileCreations]);
+        }, [commands, view.profileCreations, push]);
         const navigation = useMemo<GuidedNavigation>(
-                () => ({ page, go, settingsFileOpen, installUi, setInstallUi, startNewPreparation }),
-                [page, go, settingsFileOpen, installUi, setInstallUi, startNewPreparation],
+                () => ({ page, go, installUi, setInstallUi, startNewPreparation }),
+                [page, go, installUi, setInstallUi, startNewPreparation],
         );
 
         // Move focus to the new heading whenever the page or install screen changes.

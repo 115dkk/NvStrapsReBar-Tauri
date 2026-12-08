@@ -31,6 +31,19 @@ export const screen = (page: Page) => page.locator("[data-screen]");
 
 export const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
+/** A drop-down choice (src/guided/select.tsx) found by its accessible name. */
+export const choice = (page: Page, name: string) => page.getByRole("combobox", { name });
+
+/** The option a drop-down choice shows. */
+export const chosen = (page: Page, name: string) => choice(page, name).locator(".nv-select-current");
+
+/** Opens a drop-down choice and picks the option with this text. */
+export async function choose(page: Page, name: string, option: string) {
+        await choice(page, name).click();
+        await page.getByRole("listbox").getByRole("option", { name: option, exact: true }).click();
+        await expect(page.getByRole("listbox")).toHaveCount(0);
+}
+
 /** Walks the English install journey up to the screen before the BIOS restart. */
 export async function reachGuide(page: Page) {
         await open(page, "not-observed");

@@ -1,5 +1,15 @@
 import { createContext, useContext, type ReactNode } from "react";
+import type { DeploymentWorkspaceView } from "../deployment-workspace/session-contract";
 import type { GuidedPage, InstallUiState } from "./routing";
+
+/**
+ * Pages stay put while a save runs or a confirmation or restart prompt is open: the app bar's
+ * buttons are disabled then, and going back or forward in history waits too.
+ */
+export const navigationLocked = (
+        config: { busy: boolean; showConfirm: boolean },
+        view: Pick<DeploymentWorkspaceView, "busyAction" | "showManual" | "showReboot" | "showConfigurationReboot">,
+) => config.busy || config.showConfirm || Boolean(view.busyAction) || view.showManual || view.showReboot || view.showConfigurationReboot;
 
 export type InstallUi = Omit<InstallUiState, "catalogBoard" | "exported" | "restartedSinceSave"> & {
         /** The user chose to answer the route questions on a catalog board. */
@@ -23,9 +33,7 @@ export const initialInstallUi: InstallUi = {
 
 export type GuidedNavigation = {
         page: GuidedPage;
-        /** Opens a page; `settingsFile` opens BAR settings with the settings file section expanded. */
-        go(page: GuidedPage, options?: { settingsFile?: boolean }): void;
-        settingsFileOpen: boolean;
+        go(page: GuidedPage): void;
         installUi: InstallUi;
         setInstallUi(patch: Partial<InstallUi>): void;
         /** Starts stage 1 again with a new BIOS file, keeping earlier records. */
