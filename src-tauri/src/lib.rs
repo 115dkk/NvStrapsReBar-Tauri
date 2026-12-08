@@ -133,3 +133,26 @@ pub fn run() {
         .run(context)
         .expect("failed to run NvStrapsReBar");
 }
+
+#[cfg(test)]
+mod tests {
+    /// Before the page is drawn the window's own background shows. Left unset it is the desktop
+    /// theme's (#353535 under Adwaita Dark), which flashed below the title bar at start-up on
+    /// GNOME (issue #89). The main window gets the app's background colour, `--bg` in
+    /// `src/styles.css`.
+    #[test]
+    fn main_window_background_is_the_app_background() {
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json");
+        let main = config["app"]["windows"]
+            .as_array()
+            .and_then(|windows| windows.iter().find(|window| window["label"] == "main"))
+            .expect("the main window");
+        let bg = include_str!("../../src/styles.css")
+            .lines()
+            .find_map(|line| line.trim().strip_prefix("--bg: "))
+            .expect("--bg in src/styles.css")
+            .trim_end_matches(';');
+        assert_eq!(main["backgroundColor"].as_str(), Some(bg));
+    }
+}
