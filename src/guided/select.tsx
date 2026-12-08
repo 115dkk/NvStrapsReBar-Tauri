@@ -41,9 +41,9 @@ const listWidth = (list: HTMLUListElement, maxHeight: number) => {
  *
  * A native `<select>` opens a list the platform draws: on Linux WebKitGTK hands it to GTK, which
  * paints it in the desktop theme, so it looked unlike the rest of the app (issue #91). This one
- * draws its list itself and keeps the keyboard behaviour of a select: the arrow keys, Home, End,
- * Page Up and Page Down move, typing jumps to a matching option, Enter, Space and Tab choose, and
- * Escape closes and keeps the choice.
+ * draws its list itself and keeps the keyboard behaviour of a select: Space, Enter and the arrow
+ * keys open it, the arrow keys, Home, End, Page Up and Page Down move, typing jumps to a matching
+ * option, Enter, Space and Tab choose, and Escape closes and keeps the choice.
  *
  * The control is as wide as the longest option, as a native select is, so a new choice does not
  * move the controls around it.
@@ -68,7 +68,7 @@ export const Select = ({ id, label, value, options, onChange, disabled = false, 
         const [active, setActive] = useState(-1);
         const [placement, setPlacement] = useState<Placement | null>(null);
         const typed = useRef({ text: "", at: 0 });
-        /** A Space that chose an option must not reopen the list when its keyup clicks the control. */
+        /** A Space that opened the list or chose an option must not undo that if its keyup clicks the control. */
         const skipClick = useRef(false);
         /** The next placement scrolls the chosen option to the middle of the list. */
         const centre = useRef(false);
@@ -215,10 +215,11 @@ export const Select = ({ id, label, value, options, onChange, disabled = false, 
                                 event.preventDefault();
                                 return choose(from);
                         case " ":
-                                if (!open || typing()) break;
+                                // While a search is being typed, Space is part of it.
+                                if (typing()) break;
                                 event.preventDefault();
                                 skipClick.current = true;
-                                return choose(from);
+                                return open ? choose(from) : show(Math.max(selected, 0));
                         case "Escape":
                                 if (!open) return;
                                 event.preventDefault();

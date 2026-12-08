@@ -210,6 +210,29 @@ test("the size choice works from the keyboard as a select does (#91)", async ({ 
         await expect(chosen(page, "RTX 2080 SUPER size")).toHaveText("4 GiB");
 });
 
+test("Space opens a closed size list without choosing, and on an open list chooses once (#91)", async ({ page }) => {
+        await openBarSettings(page);
+        const control = choice(page, "RTX 2080 SUPER size");
+        const list = page.getByRole("listbox");
+        const active = list.locator("li.active");
+        await control.focus();
+        await page.keyboard.press("Space");
+        await expect(list).toBeVisible();
+        await expect(active).toHaveText("Automatic (8 GiB)");
+        await expect(chosen(page, "RTX 2080 SUPER size")).toHaveText("Automatic (8 GiB)");
+        await expect(saveBar(page)).toHaveCount(0);
+        await page.keyboard.press("ArrowDown");
+        await expect(active).toHaveText("64 MiB");
+        await page.keyboard.press("Space");
+        await expect(list).toHaveCount(0);
+        await expect(chosen(page, "RTX 2080 SUPER size")).toHaveText("64 MiB");
+        // The keyup of that Space must not open the list again.
+        await page.waitForTimeout(300);
+        await expect(list).toHaveCount(0);
+        await expect(control).toBeFocused();
+        await expect(saveBar(page)).toContainText("1 change · RTX 2080 SUPER 8 GiB → 64 MiB");
+});
+
 test("the 35-option list fits the smallest window and never covers its control (#91)", async ({ page }) => {
         await page.setViewportSize({ width: 900, height: 620 });
         await openBarSettings(page);
