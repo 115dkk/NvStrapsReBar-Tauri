@@ -66,7 +66,7 @@ boards that need one; saving there asks for one confirmation and takes effect at
 If you already installed the original NvStrapsReBar with other tools, the app recognizes the
 expanded aperture and edits the same UEFI variable.
 
-![Home after installation: Resizable BAR is on and the GPU is at 8 GiB, with BAR Settings, the per-game switches and the settings backup below](docs/frontend-gallery/01-home-on-en-1180x760.png)
+![Home after installation: Resizable BAR is on and the GPU is at 8 GiB, with BAR Settings, the per-game switches and the steps for a BIOS or hardware change below](docs/frontend-gallery/01-home-on-en-1180x760.png)
 
 ## What you need
 

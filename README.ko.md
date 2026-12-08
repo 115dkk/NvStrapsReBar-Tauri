@@ -61,7 +61,7 @@ Fedora에서는 `sudo dnf install ./nvstraps-rebar-<버전>-1.x86_64.rpm`으로 
 원본 NvStrapsReBar를 설치해 뒀더라도, 앱이 넓어진 BAR를 알아보고 같은 UEFI 변수를 그대로
 편집합니다.
 
-![설치 뒤의 홈: Resizable BAR가 켜져 있고 GPU가 8 GiB이며, 아래에 BAR 설정, 게임마다 켜기, 설정 백업이 있습니다](docs/frontend-gallery/14-home-on-ko-1180x760.png)
+![설치 뒤의 홈: Resizable BAR가 켜져 있고 GPU가 8 GiB이며, 아래에 BAR 설정, 게임마다 켜기, BIOS나 하드웨어를 바꿀 때 할 일이 있습니다](docs/frontend-gallery/14-home-on-ko-1180x760.png)
 
 ## 필요한 것
 

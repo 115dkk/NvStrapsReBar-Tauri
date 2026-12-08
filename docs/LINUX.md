@@ -256,6 +256,22 @@ installed from a `.deb` or `.rpm`.
   Wayland and the rules named its place in the window. tao 0.37, which came with Tauri 2.12 in
   1.1.10, builds none and GTK adds its own, so the rules matched nothing and 1.1.10 showed the
   theme's title bar ([#85](https://github.com/115dkk/NvStrapsReBar-Tauri/issues/85)).
+- **Window background.** The main window's own background is the app's background colour
+  (`backgroundColor` in `src-tauri/tauri.conf.json`, the same value as `--bg` in
+  `src/styles.css`; a test keeps the two equal). Tauri gives it to the GTK window and to WebKit.
+  Up to 1.1.12 it was the desktop theme's. On the GNOME desktop of
+  [#89](https://github.com/115dkk/NvStrapsReBar-Tauri/issues/89) the window showed Adwaita Dark's
+  grey below the title bar for a moment before the page was drawn, so the title bar stood apart
+  from the page. In the same report a strip stayed under the title bar buttons after the pointer
+  passed over them; its colour in the reporter's video matches that grey, but it was not
+  reproduced (see below).
+- **Drop-down choices.** WebKitGTK hands the list of a `<select>` to GTK, which draws it in the
+  desktop theme, unlike the rest of the app
+  ([#91](https://github.com/115dkk/NvStrapsReBar-Tauri/issues/91)). The app draws its own lists
+  (`src/guided/select.tsx`), on Windows as well, with the keys a select has.
+- **Mouse buttons.** Page changes go into the webview's history, so the mouse's back and forward
+  buttons move between pages. On Linux wry turns those buttons into `history.back()` and
+  `history.forward()`; WebView2 does the same by itself.
 - **Window size.** The window opens with the size, position and maximized state it was closed
   with. Wayland does not let a program place its own window, so there only the size and the
   maximized state come back. On Windows `tauri-plugin-window-state` keeps all three. On Linux it
@@ -332,6 +348,19 @@ system without systemd the app says so; restart by hand.
   from GTK as under weston (`headerbar.titlebar.default-decoration`, directly inside the window).
   Not shown: GNOME Shell on the reporter's Ubuntu 26.10, the minimize and maximize buttons
   (weston offers only the close button), and a desktop that draws the title bar itself.
+- **The window background, the drop-down lists and the mouse buttons, on Fedora 45 in WSL**
+  (GTK 3.24.52, WebKitGTK 2.54.2), with the release build of 1.1.12 and builds of the source
+  after it. Under weston 15 (X11 back end, drawn in software) with Adwaita Dark, the screen was
+  photographed every tenth of a second while the app started: 1.1.12 showed `#353535` below its
+  title bar in four photographs, the new build `#11161d` from the first photograph that showed
+  the window. The browser preview, opened in a GTK 3 window with WebKit2 4.1 at 1180x760 and
+  900x620, drew both lists itself in `#181f28`; the 35-option list opened above its control and
+  stayed inside the window. A first version cut the longest option of the size list short:
+  WebKitGTK adds the list's scroll bar after the list is measured. A simulated-machine build on
+  Xvfb, driven through WebKitWebDriver, went from the first page to the install page; X button 8
+  (xdotool) went back one page, button 9 forward one, button 8 back again. Not shown: the strip
+  under the title bar buttons, which neither build showed in weston's software drawing; GNOME
+  Shell and NVIDIA's driver, under which the reporter saw it, were not available.
 - **The rendering variables, in an Ubuntu 24.04 container** (WebKitGTK 2.52, no GPU), with a
   build of the source after 1.1.11. `scripts/test-linux-rendering.sh` gives the app a stand-in
   GPU tree in a private mount namespace (a boot GPU with NVIDIA's vendor id, bound to a driver

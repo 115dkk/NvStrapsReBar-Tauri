@@ -29,7 +29,7 @@ images, and set `NVSTRAPS_GALLERY_CHROMIUM` to a Chromium binary when the browse
 ### 1. Resizable BAR is on · English, 1180 × 760
 
 After NvStrapsReBar has expanded the GPU, home shows its BAR size and links to the rest of the app:
-BAR Settings, the per-game switches, a settings backup, steps for a BIOS or hardware change, and the
+BAR Settings, the per-game switches, steps for a BIOS or hardware change, and the
 experimental route that leaves the BIOS alone.
 
 ![English home screen with Resizable BAR on at 8 GiB](01-home-on-en-1180x760.png)
