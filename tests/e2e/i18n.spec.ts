@@ -1,15 +1,15 @@
 import { expect, test } from "@playwright/test";
-import { chooseLanguage, evidence, missingMessages, noHorizontalOverflow, open } from "./support";
+import { choose, chooseLanguage, chosen, evidence, missingMessages, noHorizontalOverflow, open } from "./support";
 
 test("the language switch is immediate, persisted, and keeps an unsaved BAR draft", async ({ page }) => {
         await page.setViewportSize({ width: 1180, height: 760 });
         await open(page, "expanded");
         await page.getByRole("button", { name: "BAR Settings" }).first().click();
-        await page.getByLabel("RTX 2080 SUPER size").selectOption({ label: "4 GiB" });
+        await choose(page, "RTX 2080 SUPER size", "4 GiB");
         await chooseLanguage(page, "한국어");
         await expect(page.locator("html")).toHaveAttribute("lang", "ko");
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("BAR 설정");
-        await expect(page.getByLabel("RTX 2080 SUPER 다시 시작 후 크기")).toHaveValue("6");
+        await expect(chosen(page, "RTX 2080 SUPER 다시 시작 후 크기")).toHaveText("4 GiB");
         await expect(page.getByRole("region", { name: "저장하지 않은 변경" })).toContainText("변경 1개 · RTX 2080 SUPER 8 GiB → 4 GiB");
         expect(await missingMessages(page)).toEqual([]);
         await page.screenshot({ path: `${evidence}/ko-bar-settings-draft-1180.png` });
