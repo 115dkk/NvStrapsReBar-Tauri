@@ -20,6 +20,15 @@ const search = (page: Page) => page.getByRole("searchbox", { name: "Find a game"
 const results = (page: Page) => page.getByRole("list", { name: "Find a game" });
 const allGames = (page: Page) => page.getByRole("switch", { name: "All games" });
 
+test("the focused search field shows it on its own border (#89)", async ({ page }) => {
+        await openGames(page);
+        const accent = "rgb(138, 185, 248)";
+        await search(page).click();
+        await expect(search(page)).toHaveCSS("outline-style", "none");
+        await expect(search(page)).toHaveCSS("border-top-color", accent);
+        await expect(search(page)).toHaveCSS("box-shadow", `${accent} 0px 0px 0px 1px inset`);
+});
+
 test("a game switch turns it on, reads the state back, and lists it as changed", async ({ page }) => {
         await openGames(page);
         await expect(page.getByText("30 games in driver 616.64")).toBeVisible();

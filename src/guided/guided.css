@@ -255,9 +255,11 @@
 .nv-app .nv-field > .nv-field-error { color: var(--bad); }
 .nv-app .nv-field:has(> .nv-field-error) { scroll-margin-block: 16px; }
 .nv-app .nv-input { width: 100%; }
-/* One red line: the border while the field is not focused, the focus ring while it is. */
+/* A focused field shows it on its own border, 2 px in the accent colour, with no second ring
+   outside it (issue #89). An invalid field keeps one red line: the border, focused or not. */
+.nv-app :is(.nv-input, .nv-textarea):focus-visible { outline: none; border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .nv-app .nv-input[aria-invalid="true"] { border-color: var(--bad); }
-.nv-app .nv-input[aria-invalid="true"]:focus-visible { border-color: var(--control-line); outline-color: var(--bad); }
+.nv-app .nv-input[aria-invalid="true"]:focus-visible { border-color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); }
 .nv-app .nv-textarea { min-height: 72px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--control-line); background: var(--surface); color: var(--ink); resize: vertical; }
 .nv-app .nv-choice.disabled { opacity: 0.6; cursor: not-allowed; }
 .nv-app .nv-home > .nv-task-body.wide { max-width: 1000px; }
@@ -290,18 +292,27 @@
 .nv-app .nv-select-control { display: flex; align-items: center; gap: 8px; min-width: 0; text-align: left; cursor: pointer; transition-property: background-color, border-color; transition-duration: 150ms; }
 .nv-app .nv-select-control:active:not(:disabled) { scale: none; }
 .nv-app .nv-select-control:hover:not(:disabled), .nv-app .nv-select-control[aria-expanded="true"] { border-color: var(--ink); }
+.nv-app .nv-select-control:focus-visible:not(:disabled) { outline: none; border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .nv-app .nv-select-value { flex: 1; min-width: 0; display: grid; }
 .nv-app .nv-select-value > span { grid-area: 1 / 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nv-app .nv-select-sizer { visibility: hidden; }
 .nv-app .nv-select-control > .nv-icon { flex: none; color: var(--muted); rotate: 90deg; transition-property: rotate; transition-duration: 150ms; }
 .nv-app .nv-select-control[aria-expanded="true"] > .nv-icon { rotate: -90deg; }
-.nv-app .nv-select-list { position: fixed; z-index: 45; box-sizing: border-box; width: max-content; margin: 0; padding: 6px; list-style: none; overflow-y: auto; overscroll-behavior: contain; border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-dialog); scrollbar-color: var(--control-line) transparent; scrollbar-width: thin; }
+.nv-app .nv-select-list { position: fixed; z-index: 45; box-sizing: border-box; width: max-content; margin: 0; padding: 6px; list-style: none; overflow-y: auto; overscroll-behavior: contain; border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-dialog); scrollbar-width: none; }
+/* The scroll bar shows while the pointer is over the list, not each time it opens (issue #89). */
+.nv-app .nv-select-list:hover { scrollbar-width: thin; scrollbar-color: var(--control-line) transparent; }
+@supports not (scrollbar-width: none) {
+        .nv-app .nv-select-list::-webkit-scrollbar { width: 0; }
+        .nv-app .nv-select-list:hover::-webkit-scrollbar { width: 8px; }
+        .nv-app .nv-select-list::-webkit-scrollbar-thumb { border-radius: 4px; background: var(--control-line); }
+}
 .nv-app .nv-select-list[hidden] { display: none; }
-.nv-app .nv-select-list > li { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border-radius: var(--radius-sm); cursor: pointer; }
+.nv-app .nv-select-list > li { position: relative; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border-radius: var(--radius-sm); cursor: pointer; }
 .nv-app .nv-select-list > li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nv-app .nv-select-list > li.active { background: var(--surface2); }
+/* The chosen option: accent text and a short bar at its left edge, so the list needs no column for a tick. */
 .nv-app .nv-select-list > li[aria-selected="true"] { color: var(--accent); }
-.nv-app .nv-select-list > li > .nv-icon { flex: none; }
+.nv-app .nv-select-list > li[aria-selected="true"]::before { content: ""; position: absolute; top: 50%; left: 2px; width: 3px; height: 16px; border-radius: 2px; background: var(--accent); translate: 0 -50%; }
 .nv-app .nv-disclosure > summary { font-size: 15px; line-height: 22px; }
 .nv-app .nv-disclosure-body { padding: 8px 4px 8px 32px; gap: 20px; }
 .nv-app .nv-button-row { display: flex; flex-wrap: wrap; gap: 8px; }
