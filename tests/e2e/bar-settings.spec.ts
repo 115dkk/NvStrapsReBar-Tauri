@@ -179,9 +179,12 @@ test("the size choice works from the keyboard as a select does (#91)", async ({ 
         await expect(control).toHaveAttribute("aria-expanded", "true");
         await expect(list.getByRole("option", { selected: true })).toHaveText("Automatic (8 GiB)");
         await expect(active).toHaveText("Automatic (8 GiB)");
-        // The list is as wide as its longest option, so no option breaks over two lines.
+        // The list opens downwards with the control's edges, and no option breaks over two lines.
         const listBox = (await list.boundingBox())!;
-        expect(listBox.width).toBeGreaterThanOrEqual((await control.boundingBox())!.width - 1);
+        const controlBox = (await control.boundingBox())!;
+        expect(listBox.y).toBeGreaterThanOrEqual(controlBox.y + controlBox.height);
+        expect(Math.abs(listBox.x - controlBox.x)).toBeLessThan(1);
+        expect(Math.abs(listBox.width - controlBox.width)).toBeLessThan(1);
         expect((await active.boundingBox())!.height).toBeLessThan(40);
         expect(await active.locator("span").evaluate((label) => label.scrollWidth <= label.clientWidth)).toBe(true);
         await page.keyboard.press("End");
@@ -231,6 +234,63 @@ test("Space opens a closed size list without choosing, and on an open list choos
         await expect(list).toHaveCount(0);
         await expect(control).toBeFocused();
         await expect(saveBar(page)).toContainText("1 change · RTX 2080 SUPER 8 GiB → 64 MiB");
+});
+
+test("a pointer resting on an option at the list's edge leaves the list where it is (#89)", async ({ page }) => {
+        await openBarSettings(page);
+        await page.getByTestId("advanced-settings").locator("summary").click();
+        await choice(page, "Motherboard-side BAR size").click();
+        const list = page.getByRole("listbox");
+        await expect(list).toBeVisible();
+        const scrollTop = () => list.evaluate((element) => element.scrollTop);
+        const before = await scrollTop();
+        // The first option that the list's lower edge cuts through.
+        const edge = await list.evaluate((element) => {
+                const bottom = element.getBoundingClientRect().bottom;
+                const item = [...element.children].find((child) => child.getBoundingClientRect().bottom > bottom)!;
+                const box = item.getBoundingClientRect();
+                return { x: box.left + box.width / 2, y: bottom - 4, label: item.textContent };
+        });
+        await page.mouse.move(edge.x, edge.y - 40);
+        await page.mouse.move(edge.x, edge.y, { steps: 4 });
+        await expect(list.locator("li.active")).toHaveText(edge.label!);
+        await page.waitForTimeout(300);
+        expect(await scrollTop()).toBe(before);
+        // Keys still bring the active option into view.
+        await page.keyboard.press("End");
+        await expect.poll(scrollTop).toBeGreaterThan(before);
+        expect(await list.evaluate((element) => {
+                const item = element.querySelector("li.active")!.getBoundingClientRect();
+                const box = element.getBoundingClientRect();
+                return item.top >= box.top && item.bottom <= box.bottom;
+        })).toBe(true);
+});
+
+test("the list opens upwards only when fewer than five rows fit below the control (#89)", async ({ page }) => {
+        await page.setViewportSize({ width: 900, height: 620 });
+        await openBarSettings(page);
+        await page.getByTestId("advanced-settings").locator("summary").click();
+        const control = choice(page, "Motherboard-side BAR size");
+        // Scroll the page so the control sits near the window's lower edge.
+        await control.evaluate((element) => element.scrollIntoView({ block: "end" }));
+        const at = (await control.boundingBox())!;
+        expect(620 - (at.y + at.height)).toBeLessThan(5 * 36 + 12 + 12);
+        await control.click();
+        const box = (await page.getByRole("listbox").boundingBox())!;
+        expect(box.y + box.height).toBeLessThanOrEqual(at.y);
+        expect(box.y).toBeGreaterThanOrEqual(0);
+});
+
+test("focused text fields and drop-down controls show it on their own border (#89)", async ({ page }) => {
+        await openBarSettings(page);
+        const accent = "rgb(138, 185, 248)";
+        const control = choice(page, "RTX 2080 SUPER size");
+        await page.getByRole("switch", { name: "Resizable BAR expansion" }).focus();
+        await page.keyboard.press("Tab");
+        await expect(control).toBeFocused();
+        await expect(control).toHaveCSS("outline-style", "none");
+        await expect(control).toHaveCSS("border-top-color", accent);
+        await expect(control).toHaveCSS("box-shadow", `${accent} 0px 0px 0px 1px inset`);
 });
 
 test("the 35-option list fits the smallest window and never covers its control (#91)", async ({ page }) => {

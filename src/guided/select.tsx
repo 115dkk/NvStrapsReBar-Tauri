@@ -11,6 +11,12 @@ const TYPEAHEAD_MS = 700;
 const GAP = 4;
 const EDGE = 8;
 const MAX_LIST_HEIGHT = 320;
+/**
+ * The list opens downwards, as a native list does, when this much of it fits below the control:
+ * five 36 px rows and the list's padding. Only with less room there and more room above does it
+ * open upwards. 1.1.13 turned up whenever the whole list did not fit below (issue #89).
+ */
+const MIN_ROOM_BELOW = 5 * 36 + 12;
 
 type Placement = { left: number; width: number; top?: number; bottom?: number; maxHeight: number };
 
@@ -74,11 +80,18 @@ export const Select = ({ id, label, value, options, onChange, disabled = false, 
         const centre = useRef(false);
         /** The list's own width (its longest option), read once each time it opens. */
         const naturalWidth = useRef(0);
+        /**
+         * The pointer, not a key, picked the active option. The list then stays where it is: an
+         * option half out of view at its edge is not scrolled in under a resting pointer, which
+         * moved the list along by itself (issue #89).
+         */
+        const pointed = useRef(false);
         const selected = options.findIndex((option) => option.value === value);
         const last = options.length - 1;
 
         const show = (index: number) => {
                 if (!open) centre.current = true;
+                pointed.current = false;
                 setActive(index);
                 setOpen(true);
         };
@@ -100,10 +113,10 @@ export const Select = ({ id, label, value, options, onChange, disabled = false, 
                 }
         }, [disabled]);
 
-        // Under the control, or above it when the window has more room there. The list is fixed to
-        // the app frame (`.nv-app` contains its fixed descendants), so scrolling the page cannot
-        // cut it off; it follows the control while the page scrolls. Like a native list it is at
-        // least as wide as the control and wider when an option needs it, inside the window.
+        // Under the control, or above it when too little of it fits below. The list is fixed to the
+        // app frame (`.nv-app` contains its fixed descendants), so scrolling the page cannot cut it
+        // off; it follows the control while the page scrolls. It has the control's edges, and only
+        // an option longer than the control widens it, evenly on both sides, inside the window.
         useLayoutEffect(() => {
                 if (!open) return;
                 naturalWidth.current = 0;
@@ -114,11 +127,12 @@ export const Select = ({ id, label, value, options, onChange, disabled = false, 
                         const wanted = Math.min(list.current?.scrollHeight ?? MAX_LIST_HEIGHT, MAX_LIST_HEIGHT);
                         const below = frame.bottom - box.bottom - GAP - EDGE;
                         const above = box.top - frame.top - GAP - EDGE;
-                        const up = below < wanted && above > below;
+                        const up = below < Math.min(wanted, MIN_ROOM_BELOW) && above > below;
                         const maxHeight = Math.max(0, Math.min(MAX_LIST_HEIGHT, up ? above : below));
                         if (!naturalWidth.current && list.current) naturalWidth.current = listWidth(list.current, maxHeight);
                         const width = Math.min(Math.max(naturalWidth.current, box.width), frame.width - 2 * EDGE);
-                        const left = Math.min(Math.max(box.left - frame.left, EDGE), frame.width - EDGE - width);
+                        const centred = box.left - frame.left - (width - box.width) / 2;
+                        const left = Math.min(Math.max(centred, EDGE), frame.width - EDGE - width);
                         setPlacement({
                                 left,
                                 width,
@@ -138,11 +152,12 @@ export const Select = ({ id, label, value, options, onChange, disabled = false, 
                 };
         }, [open]);
 
-        // Keep the active option in view: in the middle when the list opens, at the nearest edge after.
+        // Keep the active option in view: in the middle when the list opens, at the nearest edge
+        // after a key moved it.
         useLayoutEffect(() => {
                 const box = list.current;
                 const item = box?.children[active] as HTMLElement | undefined;
-                if (!open || !placement || !box || !item) return;
+                if (!open || !placement || !box || !item || pointed.current) return;
                 if (centre.current) {
                         centre.current = false;
                         box.scrollTop = item.offsetTop - (box.clientHeight - item.offsetHeight) / 2;
@@ -187,6 +202,7 @@ export const Select = ({ id, label, value, options, onChange, disabled = false, 
                 const from = active < 0 ? Math.max(selected, 0) : active;
                 const move = (index: number) => {
                         event.preventDefault();
+                        pointed.current = false;
                         if (open) setActive(index);
                         else show(index);
                 };
@@ -298,11 +314,13 @@ export const Select = ({ id, label, value, options, onChange, disabled = false, 
                                                 className={index === active ? "active" : undefined}
                                                 // The control keeps the focus; the list only shows where it is.
                                                 onMouseDown={(event) => event.preventDefault()}
-                                                onMouseMove={() => setActive(index)}
+                                                onMouseMove={() => {
+                                                        pointed.current = true;
+                                                        setActive(index);
+                                                }}
                                                 onClick={() => choose(index)}
                                         >
                                                 <span>{option.label}</span>
-                                                {index === selected && <Icon name="check" />}
                                         </li>
                                 ))}
                         </ul>
