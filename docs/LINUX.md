@@ -268,7 +268,13 @@ installed from a `.deb` or `.rpm`.
 - **Drop-down choices.** WebKitGTK hands the list of a `<select>` to GTK, which draws it in the
   desktop theme, unlike the rest of the app
   ([#91](https://github.com/115dkk/NvStrapsReBar-Tauri/issues/91)). The app draws its own lists
-  (`src/guided/select.tsx`), on Windows as well, with the keys a select has.
+  (`src/guided/select.tsx`), on Windows as well, with the keys a select has. A list opens
+  downwards unless fewer than five rows fit below its control, has the control's edges, shows its
+  scroll bar only under the pointer, and does not scroll itself when the pointer rests on an
+  option cut by its edge: 1.1.13 did all four differently, which the reporter of #89 saw on GNOME.
+  On Fedora 45 in WSL, in WebKit2 4.1, the size list opened below its control at 1180x760 with
+  the control's left edge and width, and the pointer resting on the option cut by its lower edge
+  left the list's scroll position at 0.
 - **Mouse buttons.** Page changes go into the webview's history, so the mouse's back and forward
   buttons move between pages. On Linux wry turns those buttons into `history.back()` and
   `history.forward()`; WebView2 does the same by itself.
