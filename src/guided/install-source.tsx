@@ -154,7 +154,7 @@ export const BoardQuestion = ({ ctx }: { ctx: InstallContext }) => {
 };
 
 export const LegacyAnalysis = ({ ctx }: { ctx: InstallContext }) => {
-        const { t, n, exactMatches, absentRules, locale, os, view, commands, navigation, busy, routing } = ctx;
+        const { t, n, locale, os, view, commands, navigation, busy, routing } = ctx;
         const analyzed = Boolean(view.legacyAnalysis && view.legacyAnalysisValid);
         useEffect(() => {
                 // Analysis only reads the chosen file, so it starts on its own.
@@ -198,7 +198,7 @@ export const LegacyAnalysis = ({ ctx }: { ctx: InstallContext }) => {
                                                                                         <input type="checkbox" checked={view.selectedLegacyRules.includes(key)} onChange={(event) => commands.toggleLegacyRule(key, event.target.checked)} />
                                                                                         <span className="nv-choice-text">
                                                                                                 <span className="nv-strong">{t(legacyRuleDescriptionId(rule.ruleId))}{rule.recommended && <> <span className="nv-tag ok">{t("ui.recommended")}</span></>}</span>
-                                                                                                <span className="nv-supporting">{exactMatches(rule.expectedMatches!)} · {t("ui.section")} 0x{rule.sectionType.toString(16).padStart(2, "0")}</span>
+                                                                                                <span className="nv-supporting">{t("ui.ruleExactMatches", { count: n(rule.expectedMatches!) })} · {t("ui.section")} 0x{rule.sectionType.toString(16).padStart(2, "0")}</span>
                                                                                                 {rule.requiredRisks.length > 0 && <span className="nv-supporting">{t("ui.requires")} {rule.requiredRisks.map((risk) => t(riskLabelIds[risk])).join(" · ")}</span>}
                                                                                         </span>
                                                                                 </label>
@@ -206,7 +206,7 @@ export const LegacyAnalysis = ({ ctx }: { ctx: InstallContext }) => {
                                                                 })}
                                                         </div>
                                                 ) : <p className="nv-supporting">{t("ui.noApplicableRulesInThisCatalog")}</p>}
-                                                {absent.length > 0 && <p className="nv-supporting">{absentRules(absent.length)}</p>}
+                                                {absent.length > 0 && <p className="nv-supporting">{t("ui.rulesAbsentFromImage", { count: n(absent.length) })}</p>}
                                                 {blocked.map((rule) => (
                                                         <RouteCard key={rule.ruleId} icon="alert" title={`${t("ui.blocked")} · ${t(legacyRuleDescriptionId(rule.ruleId))}`} detail={t(legacyRuleBlockedReasonId(rule.ruleId))} />
                                                 ))}

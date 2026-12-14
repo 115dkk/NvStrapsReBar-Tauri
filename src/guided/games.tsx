@@ -4,7 +4,7 @@ import { useDeploymentWorkspaceController } from "../deployment-workspace/contex
 import type { GameProfile } from "../game-settings/contract";
 import { indexGames, searchGames, sourceMessageId } from "../game-settings/model";
 import { useGameSettings, type GameSettingsController, type GamesOutcome } from "../game-settings/use-game-settings";
-import { translateMessage, useI18n } from "../i18n";
+import { localeTag, translateMessage, useI18n, type Locale } from "../i18n";
 import { Icon } from "./icons";
 import { useGuidedNavigation } from "./navigation";
 import { OPTIONAL_FINAL_STEP } from "./routing";
@@ -13,8 +13,8 @@ import { ActionBar, Caution, ConfirmDialog, Crumb, FileCard, Notice, Result, Swi
 
 type Translate = ReturnType<typeof useI18n>["t"];
 
-const savedAt = (locale: string, unixMs: string) =>
-        new Intl.DateTimeFormat(locale === "ko" ? "ko-KR" : "en-US", { dateStyle: "medium", timeStyle: "short" }).format(Number(unixMs));
+const savedAt = (locale: Locale, unixMs: string) =>
+        new Intl.DateTimeFormat(localeTag(locale), { dateStyle: "medium", timeStyle: "short" }).format(Number(unixMs));
 
 const outcomeText = (t: Translate, outcome: GamesOutcome) => {
         if (!outcome) return "";
