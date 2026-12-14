@@ -3,7 +3,7 @@ import { APP_VERSION } from "../app-version";
 import { useConfigurationWorkspaceController } from "../configuration-workspace/context";
 import { formatBytes } from "../configuration-workspace/model";
 import { useDeploymentWorkspaceController } from "../deployment-workspace/context";
-import { useI18n } from "../i18n";
+import { LOCALE_OPTIONS, useI18n } from "../i18n";
 import { Icon } from "./icons";
 import { navigationLocked, useGuidedNavigation } from "./navigation";
 import { pageAvailable } from "./routing";
@@ -114,7 +114,7 @@ export const AppBar = () => {
                                         <hr />
                                         <div role="group" aria-label={t("ui.language")}>
                                                 <div className="nv-menu-label" aria-hidden="true">{t("ui.language")}</div>
-                                                {([["en", "English"], ["ko", "한국어"]] as const).map(([value, label]) => (
+                                                {LOCALE_OPTIONS.map(({ value, label }) => (
                                                         <button key={value} type="button" role="menuitemradio" aria-checked={locale === value} lang={value} onClick={() => choose(() => setLocale(value))}>
                                                                 <Icon name={locale === value ? "check" : "globe"} />{label}
                                                         </button>

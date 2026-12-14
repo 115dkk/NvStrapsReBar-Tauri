@@ -496,6 +496,14 @@ msgid "ui.ruleMatchScope"
 msgstr "Rule {rule} match scope"
 
 #, python-brace-format
+msgid "ui.ruleExactMatches"
+msgstr "Matches: {count}"
+
+#, python-brace-format
+msgid "ui.rulesAbsentFromImage"
+msgstr "Rules absent from this image, which cannot be selected: {count}"
+
+#, python-brace-format
 msgid "ui.completionRecordedAt"
 msgstr "Completion recorded at {time}."
 

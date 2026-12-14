@@ -159,6 +159,8 @@ export const messages = {
         "ui.section": { en: "section", ko: "섹션" },
         "ui.requires": { en: "Requires", ko: "필요 위험" },
         "ui.ruleMatchScope": { en: "Rule {rule} match scope", ko: "{rule}번 규칙 일치 범위" },
+        "ui.ruleExactMatches": { en: "Matches: {count}", ko: "{count}개 일치" },
+        "ui.rulesAbsentFromImage": { en: "Rules absent from this image, which cannot be selected: {count}", ko: "이 이미지에 없는 규칙 {count}개는 선택할 수 없습니다." },
         "ui.completionRecordedAt": { en: "Completion recorded at {time}.", ko: "완료 시각: {time}." },
         "ui.configurationSaved": { en: "{bytes} bytes · saved {time}. A Windows restart is still required.", ko: "{bytes}바이트 · {time}에 저장. Windows를 다시 시작해야 합니다.", linux: { en: "{bytes} bytes · saved {time}. A Linux restart is still required.", ko: "{bytes}바이트 · {time}에 저장. Linux를 다시 시작해야 합니다." } },
         "ui.bootRecordedAfterConfiguration": { en: "Boot {bootTime} is later than configuration read-back {savedTime}.", ko: "부팅 시각 {bootTime}은 구성 다시 읽기 시각 {savedTime}보다 늦습니다." },
@@ -917,6 +919,8 @@ export type MessageParameters = {
         "ui.methodSetupUtilityDetailNamed": { tool: string };
         "ui.motherboardResizableBarSupportState": { status: string };
         "ui.ruleMatchScope": { rule: number };
+        "ui.ruleExactMatches": { count: number | string };
+        "ui.rulesAbsentFromImage": { count: number | string };
         "ui.completionRecordedAt": { time: string };
         "ui.driverRawAndBootStepsRecorded": { raw: string };
         "ui.configurationSaved": { bytes: number; time: string };
