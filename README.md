@@ -186,6 +186,7 @@ Deeper documentation:
 - [RIIR and one-click deployment boundaries](docs/RIIR_AND_ONE_CLICK.md)
 - [Domain language](CONTEXT.md)
 - [Screens of the app, in English and Korean](docs/frontend-gallery/README.md)
+- [Translations](docs/TRANSLATIONS.md)
 
 ## Credits
 

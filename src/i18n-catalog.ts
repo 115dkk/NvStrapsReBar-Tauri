@@ -3,8 +3,10 @@ export type MessageText = { readonly en: string; readonly ko: string };
 /**
  * A catalog entry: the shared text, and optionally the text shown instead on Linux. An override
  * carries both locales and the same `{placeholders}` as the shared text (src/i18n.test.ts).
+ * `note` tells a translator where the text appears; it reaches them through src/locales/en.po
+ * (tools/i18n-template.mjs) and is never shown in the app.
  */
-export type MessageEntry = MessageText & { readonly linux?: MessageText };
+export type MessageEntry = MessageText & { readonly linux?: MessageText; readonly note?: string };
 export type MessageCatalog = Readonly<Record<string, MessageEntry>>;
 
 export const messages = {
@@ -63,7 +65,7 @@ export const messages = {
         "ui.advertiseTheConfiguredSizeWhenCapabilityMasksDiffer": { en: "Use this if the GPU rejects your chosen size.", ko: "GPU가 선택한 크기를 거부할 때 사용하세요." },
         "ui.settingsFileHint": { en: "Keep a copy before changing hardware or clearing CMOS; load it here later to restore these settings. Before a swap: save to file, turn expansion off and save, then shut down.", ko: "하드웨어를 바꾸거나 CMOS를 지우기 전에 파일로 남겨 두고, 나중에 여기서 불러와 되돌리세요. 교체 순서: 파일로 저장 → 확장 끄고 저장 → 컴퓨터 끄기." },
         "ui.saveSettingsToFile": { en: "Save to file", ko: "파일로 저장" },
-        "ui.loadSettingsFromFile": { en: "Load from file", ko: "파일에서 불러오기" },
+        "ui.loadSettingsFromFile": { en: "Load from file", ko: "파일에서 불러오기", note: "Button. Opens a file chooser and reads the app's saved BAR settings from the chosen file." },
         "ui.settingsFileSaved": { en: "Settings saved to file", ko: "설정 파일 저장됨" },
         "ui.settingsFileLoaded": { en: "Settings loaded from file", ko: "파일에서 설정 불러옴" },
         "ui.reviewTheLoadedDraftThenSave": { en: "Review the loaded settings, then save.", ko: "불러온 설정을 확인한 뒤 저장하세요." },
@@ -73,7 +75,7 @@ export const messages = {
         "ui.selectedFirmwareImage": { en: "Selected firmware image", ko: "선택한 펌웨어 이미지" },
         "ui.chooseAVendorBiosImageOrEnterAnAbsolutePath": { en: "Choose a vendor BIOS image or enter an absolute path", ko: "제조사 BIOS 이미지를 선택하거나 절대 경로를 입력하세요" },
         "ui.compatibilityRule": { en: "Compatibility rule", ko: "호환성 규칙" },
-        "ui.recommended": { en: "RECOMMENDED", ko: "권장" },
+        "ui.recommended": { en: "RECOMMENDED", ko: "권장", note: "Badge beside the option the app recommends, in capitals." },
         "ui.noApplicableRulesInThisCatalog": { en: "No compatible patches were found.", ko: "적용할 수 있는 호환성 패치가 없습니다." },
         "ui.explicitRiskAcknowledgements": { en: "Confirm the selected changes", ko: "선택한 변경 확인" },
         "ui.iReviewedThisRiskForTheAnalyzedFirmware": { en: "I checked this change against the analyzed image.", ko: "분석한 이미지에서 이 변경의 영향을 확인했습니다." },
@@ -703,7 +705,7 @@ export const messages = {
         "ui.changeOtherRules": { en: "Rules for other GPUs", ko: "다른 GPU 규칙" },
         "ui.changeSettings": { en: "Settings", ko: "설정" },
         "ui.revert": { en: "Revert", ko: "되돌리기" },
-        "ui.save": { en: "Save", ko: "저장" },
+        "ui.save": { en: "Save", ko: "저장", note: "Button. Saves the settings on the screen." },
         "ui.unsavedChanges": { en: "Unsaved changes", ko: "저장하지 않은 변경" },
         "ui.fixBeforeSaving": { en: "Fix these before saving", ko: "저장하려면 아래를 고치세요" },
         "ui.saveBarDialogTitle": { en: "Save BAR settings", ko: "BAR 설정 저장" },
@@ -758,8 +760,8 @@ export const messages = {
         "ui.externalCheckSecureBoot": { en: "Secure Boot", ko: "Secure Boot" },
         "ui.externalCheckWindowsBoot": { en: "Windows Boot Manager", ko: "Windows Boot Manager" },
         "ui.externalCheckBitLocker": { en: "BitLocker", ko: "BitLocker" },
-        "ui.externalWordOff": { en: "Off", ko: "꺼짐" },
-        "ui.externalWordOn": { en: "On", ko: "켜짐" },
+        "ui.externalWordOff": { en: "Off", ko: "꺼짐", note: "State of a firmware setting such as Secure Boot: it is off." },
+        "ui.externalWordOn": { en: "On", ko: "켜짐", note: "State of a firmware setting such as Secure Boot: it is on." },
         "ui.externalWordOnEnrolled": { en: "On · certificate added", ko: "켜짐 · 인증서 등록 완료" },
         "ui.externalWordFound": { en: "Found", ko: "찾음" },
         "ui.externalWordUnknown": { en: "Unknown", ko: "확인하지 못함" },
