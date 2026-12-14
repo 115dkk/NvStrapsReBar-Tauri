@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { messages, type MessageCatalog } from "./i18n-catalog";
 import {
-        formatGpuCountLabel,
         formatNumber,
+        localeTag,
+        LOCALE_OPTIONS,
         messageTemplate,
         resolveLocale,
         translate,
@@ -10,6 +11,8 @@ import {
         messageIds,
 } from "./i18n";
 import { stepTitleIds } from "./deployment-workspace/messages";
+import { TRANSLATED_LANGUAGES } from "./locales";
+import { parsePo, type PoMessages } from "./locales/po";
 
 const placeholdersOf = (text: string) =>
         [...text.matchAll(/\{([A-Za-z][A-Za-z0-9]*)\}/g)].map((match) => match[1]).sort();
@@ -31,6 +34,44 @@ const linuxFixture: MessageCatalog = {
         "ui.fixtureSaved": { en: "Saved {file}", ko: "{file} 저장", linux: { en: "Saved {file} on Linux", ko: "Linux에 {file} 저장" } },
         "ui.fixtureShared": { en: "Save", ko: "저장" },
 };
+
+const translationFiles = import.meta.glob<string>(["./locales/*.po", "!./locales/en.po"], {
+        eager: true, query: "?raw", import: "default",
+});
+
+function expectValidTranslation(file: string, translation: PoMessages, catalog: MessageCatalog) {
+        for (const context of ["shared", "linux"] as const) {
+                for (const [id, text] of Object.entries(translation[context])) {
+                        const key = `${file} ${id} (${context})`;
+                        expect(Object.hasOwn(catalog, id), `${key}: unknown id`).toBe(true);
+                        const entry = catalog[id];
+                        const english = context === "linux" ? entry.linux?.en : entry.en;
+                        expect(english, `${key}: missing Linux override`).toBeDefined();
+                        expect(placeholdersOf(text), key).toEqual(placeholdersOf(english!));
+                }
+        }
+}
+
+describe("translated language files", () => {
+        it("checks every translation, including languages not yet listed in the menu", () => {
+                for (const [file, source] of Object.entries(translationFiles)) {
+                        expectValidTranslation(file, parsePo(source), messages);
+                }
+                for (const code of Object.keys(TRANSLATED_LANGUAGES)) {
+                        const file = `./locales/${code}.po`;
+                        expect(Object.hasOwn(translationFiles, file), file).toBe(true);
+                }
+        });
+
+        it("accepts partial translations but rejects unknown ids, invalid contexts and changed placeholders", () => {
+                const check = (translation: PoMessages) => expectValidTranslation("de.po", translation, linuxFixture);
+                expect(() => check({ shared: { "ui.fixtureShared": "Speichern" }, linux: { "ui.fixtureSaved": "{file} unter Linux gespeichert" } })).not.toThrow();
+                expect(() => check({ shared: { constructor: "Unbekannt" }, linux: {} })).toThrow("de.po constructor");
+                expect(() => check({ shared: {}, linux: { "ui.fixtureShared": "Speichern" } })).toThrow("de.po ui.fixtureShared");
+                expect(() => check({ shared: { "ui.fixtureSaved": "Gespeichert" }, linux: {} })).toThrow("de.po ui.fixtureSaved");
+                expect(() => check({ shared: {}, linux: { "ui.fixtureSaved": "{path} gespeichert" } })).toThrow("de.po ui.fixtureSaved");
+        });
+});
 
 const guardedSources = import.meta.glob(
         [
@@ -56,11 +97,28 @@ describe("i18n locale policy", () => {
                 expect(resolveLocale("unsupported", ["en-GB"])).toBe("en");
         });
 
-        it("formats numbers with the selected locale", () => {
+        it("matches a registered primary language code, never just a prefix", () => {
+                const known = ["en", "ko", "de"] as const;
+                expect(resolveLocale("de", ["ko-KR"], known)).toBe("de");
+                expect(resolveLocale("unknown", ["de-AT"], known)).toBe("de");
+                expect(resolveLocale(null, ["DE"], known)).toBe("de");
+                expect(resolveLocale(null, ["kok-IN", "de-DE"], known)).toBe("en");
+                expect(resolveLocale(null, [], known)).toBe("en");
+        });
+
+        it("puts English and Korean first and uses their regional number and date formats", () => {
+                expect(LOCALE_OPTIONS.slice(0, 2)).toEqual([{ value: "en", label: "English" }, { value: "ko", label: "한국어" }]);
+                expect(localeTag("en")).toBe("en-US");
+                expect(localeTag("ko")).toBe("ko-KR");
                 expect(formatNumber("en", 1234567)).toBe("1,234,567");
                 expect(formatNumber("ko", 1234567)).toBe("1,234,567");
-                expect(formatGpuCountLabel("en", 2)).toBe("NVIDIA GPUs");
-                expect(formatGpuCountLabel("ko", 2)).toBe("감지된 NVIDIA GPU");
+        });
+
+        it("keeps formatted counts in both rule messages", () => {
+                expect(translate("en", "ui.ruleExactMatches", { count: "1,234" })).toBe("Matches: 1,234");
+                expect(translate("ko", "ui.ruleExactMatches", { count: "1,234" })).toBe("1,234개 일치");
+                expect(translate("en", "ui.rulesAbsentFromImage", { count: "1,234" })).toBe("Rules absent from this image, which cannot be selected: 1,234");
+                expect(translate("ko", "ui.rulesAbsentFromImage", { count: "1,234" })).toBe("이 이미지에 없는 규칙 1,234개는 선택할 수 없습니다.");
         });
 
         it("formats typed messages without using display text as a key", () => {
@@ -190,6 +248,20 @@ describe("i18n locale policy", () => {
                 expect(translate("ko", "ui.ruleMatchScope", { rule: 3 }, "linux")).toBe("3번 규칙 일치 범위");
                 expect(translateMessage("ko", { id: "ui.ruleMatchScope", values: { rule: 3 } }, "linux")).toBe("3번 규칙 일치 범위");
                 expect(translateMessage("en", { id: "ui.tryAgain" })).toBe("Try again");
+        });
+
+        it("falls back to English in the same context, never to a Windows translation on Linux", () => {
+                const translated: PoMessages = {
+                        shared: { "ui.fixtureRestart": "Windows neu starten", "ui.fixtureShared": "Speichern" },
+                        linux: { "ui.fixtureSaved": "{file} unter Linux gespeichert" },
+                };
+                expect(messageTemplate(linuxFixture, "ui.fixtureRestart", "de", "windows", translated)).toBe("Windows neu starten");
+                expect(messageTemplate(linuxFixture, "ui.fixtureRestart", "de", "linux", translated)).toBe("Restart Linux");
+                expect(messageTemplate(linuxFixture, "ui.fixtureSaved", "de", "linux", translated)).toBe("{file} unter Linux gespeichert");
+                expect(messageTemplate(linuxFixture, "ui.fixtureSaved", "de", "windows", translated)).toBe("Saved {file}");
+                expect(messageTemplate(linuxFixture, "ui.fixtureShared", "de", "linux", translated)).toBe("Speichern");
+                expect(messageTemplate(linuxFixture, "ui.fixtureRestart", "ko", "windows", translated)).toBe("Windows 다시 시작");
+                expect(messageTemplate(linuxFixture, "ui.fixtureSaved", "en", "linux", translated)).toBe("Saved {file} on Linux");
         });
 
         it("keeps everyday settings copy free of implementation and safety narration", () => {
