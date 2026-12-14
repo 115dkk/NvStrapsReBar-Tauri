@@ -11,6 +11,10 @@ import { isDocumentationOnlyPath } from "./ci-scope.mjs";
  * driver and its crates, bundled assets, dependencies, the installer, or the notices the installer
  * copies. Documentation, CI, tests, test tooling and repository housekeeping never release.
  *
+ * A translation file (`src/locales/*.po`) does not release on its own either: the translation
+ * platform sends them often, and a language reaches the app only once src/locales/index.ts lists
+ * it, which is a program change. New text for a listed language ships with the next release.
+ *
  * The level comes from the change itself. A change to the UEFI driver or its shared contract is a
  * minor release, because users must re-flash to get it. Any other program change is a patch. A
  * commit subject may raise the level with a conventional prefix such as `feat:` / `minor:` (minor)
@@ -37,6 +41,7 @@ const IGNORED_FILES = new Set([
 ]);
 const SHIPPED_DOCUMENTS = new Set(["THIRD_PARTY_NOTICES.md", "LICENSE"]);
 const FIRMWARE_PREFIXES = ["crates/nvstraps-uefi/", "crates/nvstraps-core/"];
+const TRANSLATION_FILE = /^src\/locales\/[^/]+\.po$/;
 const UNIT_TEST_FILE = /\.(?:test|spec)\.(?:ts|tsx|mjs|js)$/i;
 const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/;
 const SUBJECT_MARKER =
@@ -61,7 +66,7 @@ export function isProgramPath(file) {
   if (IGNORED_PREFIXES.some((prefix) => path.startsWith(prefix))) {
     return false;
   }
-  if (UNIT_TEST_FILE.test(path)) {
+  if (UNIT_TEST_FILE.test(path) || TRANSLATION_FILE.test(path)) {
     return false;
   }
   return true;
