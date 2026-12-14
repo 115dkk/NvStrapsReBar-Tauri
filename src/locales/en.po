@@ -1,0 +1,2941 @@
+# English text of the NvStrapsReBar app, generated from src/i18n-catalog.ts.
+# Do not edit: run `npm run i18n:template` after changing the catalog.
+# SPDX-License-Identifier: MIT
+msgid ""
+msgstr ""
+"Project-Id-Version: NvStrapsReBar\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "ui.overviewUefiRequired"
+msgstr "UEFI startup is required"
+
+msgid "ui.retryStatusCheck"
+msgstr "Check status again"
+
+msgid "ui.overviewNoTargetGpu"
+msgstr "No Turing GPU detected"
+
+msgid "ui.overviewNoTargetGpuDetail"
+msgstr "This utility configures NVIDIA Turing GPUs. Check the graphics cards detected by Windows before starting an installation."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.overviewNoTargetGpuDetail"
+msgstr "This utility configures NVIDIA Turing GPUs. Check the graphics cards detected by Linux before starting an installation."
+
+msgid "ui.continueSetup"
+msgstr "Continue setup"
+
+msgid "ui.openBarSettings"
+msgstr "Open BAR settings"
+
+msgid "ui.language"
+msgstr "Language"
+
+msgid "ui.readingSystemState"
+msgstr "Reading system state"
+
+msgid "ui.licenses"
+msgstr "Licenses"
+
+msgid "ui.licenseUsePretendard"
+msgstr "Korean font"
+
+msgid "ui.licenseUseJetendard"
+msgstr "Font for file names, paths and BAR sizes"
+
+msgid "ui.licenseUseLzmaSdkRs"
+msgstr "Unpacking and repacking compressed BIOS sections, partly based on the public domain 7-Zip SDK"
+
+msgid "ui.licenseUseNvidiaProfileInspector"
+msgstr "Resizable BAR setting IDs and a table for reading NVIDIA's masked settings"
+
+msgid "ui.licenseUseNvapi"
+msgstr "Function IDs and structure layouts for NVIDIA driver settings"
+
+msgid "ui.close"
+msgstr "Close"
+
+msgid "ui.loadingTheBundledLicenseText"
+msgstr "Loading the bundled license text…"
+
+msgid "ui.theBundledLicenseTextCouldNotBeLoaded"
+msgstr "The bundled license text could not be loaded."
+
+msgid "ui.inspectingUefiAccessAndNvidiaAdapters"
+msgstr "Checking your graphics cards and settings…"
+
+msgid "ui.systemStateUnavailable"
+msgstr "System state unavailable"
+
+msgid "ui.theNativeBridgeDidNotReturnASnapshot"
+msgstr "System information could not be loaded. Try again."
+
+msgid "ui.tryAgain"
+msgstr "Try again"
+
+msgid "ui.previewDataBrowserFixture"
+msgstr "PREVIEW DATA · Browser fixture"
+
+msgid "ui.resizableBarStatus"
+msgstr "Resizable BAR status"
+
+msgid "ui.motherboardResizableBarSupport"
+msgstr "Motherboard native ReBAR:"
+
+#, python-brace-format
+msgid "ui.motherboardResizableBarSupportState"
+msgstr "Motherboard native ReBAR: {status}"
+
+msgid "ui.supported"
+msgstr "Supported"
+
+msgid "ui.unsupported"
+msgstr "Unsupported"
+
+msgid "ui.notInCurrentSupportList"
+msgstr "Not in current support list"
+
+msgid "ui.motherboardIdentityUnavailable"
+msgstr "Motherboard identity unavailable"
+
+msgid "ui.checkingResizableBar"
+msgstr "Checking Resizable BAR…"
+
+msgid "ui.resizableBarActive"
+msgstr "Resizable BAR active"
+
+msgid "ui.resizableBarStatusUnavailable"
+msgstr "Resizable BAR status unavailable"
+
+msgid "ui.bar1IsUsingThe256MibAperture"
+msgstr "BAR1 is using the 256 MiB aperture"
+
+msgid "ui.barSizeNotVram"
+msgstr "BAR size is an address range, not memory. It only comes in powers of two, so it can be larger than the VRAM: an 11 GB card gets 16 GiB."
+
+msgid "ui.rebarVerdictUnavailableDetail"
+msgstr "The current state could not be checked. Refresh the system to try again."
+
+msgid "ui.rebarVerdictCheckingDetail"
+msgstr "Checking your graphics cards…"
+
+msgid "ui.barSettings"
+msgstr "BAR Settings"
+
+msgid "ui.configured"
+msgstr "Configured"
+
+msgid "ui.settingsIntroDetail"
+msgstr "Saved changes apply after you restart Windows."
+
+msgid "ui.savedConfigurationInvalidNotice"
+msgstr "The saved settings could not be read. Saving replaces them with the values below."
+
+msgid "ui.savedConfigurationUnavailableRefresh"
+msgstr "Refresh the system to load your saved settings."
+
+msgid "ui.builtInGpuListOnlyDescription"
+msgstr "Apply the listed size for each known Turing GPU. Other GPUs stay unchanged."
+
+msgid "ui.builtInGpuListFallbackDescription"
+msgstr "Also expand Turing GPUs missing from the list to 2 GiB."
+
+msgid "ui.defaultNoPciResize"
+msgstr "Default (PCI bridge size unchanged)"
+
+msgid "ui.anySupportedSize"
+msgstr "Any supported size"
+
+msgid "ui.selectedGpusOnly"
+msgstr "Selected GPUs only"
+
+msgid "ui.gpuStrapsOnly"
+msgstr "GPU straps only"
+
+msgid "ui.targetPciBarSizeGuidance"
+msgstr "Leave the default to use the expansion choice above. A size here also limits resizing on other compatible PCI devices."
+
+msgid "ui.gpuRulesExplained"
+msgstr "Add a rule only to use a different size or exclude a GPU. Rules override the choice above."
+
+msgid "ui.checkSetupVariableChanges"
+msgstr "Turn off expansion if BIOS settings change"
+
+msgid "ui.compareTheSetupVariableFingerprintBeforeApplyingConfiguration"
+msgstr "After a BIOS settings change or CMOS reset, review your settings and turn expansion on again."
+
+msgid "ui.overrideBarSizeMaskGlobally"
+msgstr "Allow sizes not listed by the GPU"
+
+msgid "ui.advertiseTheConfiguredSizeWhenCapabilityMasksDiffer"
+msgstr "Use this if the GPU rejects your chosen size."
+
+msgid "ui.settingsFileHint"
+msgstr "Keep a copy before changing hardware or clearing CMOS; load it here later to restore these settings. Before a swap: save to file, turn expansion off and save, then shut down."
+
+msgid "ui.saveSettingsToFile"
+msgstr "Save to file"
+
+#. Button. Opens a file chooser and reads the app's saved BAR settings from the chosen file.
+msgid "ui.loadSettingsFromFile"
+msgstr "Load from file"
+
+msgid "ui.settingsFileSaved"
+msgstr "Settings saved to file"
+
+msgid "ui.settingsFileLoaded"
+msgstr "Settings loaded from file"
+
+msgid "ui.reviewTheLoadedDraftThenSave"
+msgstr "Review the loaded settings, then save."
+
+msgid "ui.configurationWrittenAndReadBack"
+msgstr "Settings saved"
+
+msgid "ui.barSettingsSavedAndReadBack"
+msgstr "BAR Settings saved"
+
+msgid "ui.settingsSaveUsesTheCurrentTopologyAndConfigurationTokensThenReadsTheValueBack"
+msgstr "These settings take effect after you restart Windows."
+
+msgid "ui.selectedFirmwareImage"
+msgstr "Selected firmware image"
+
+msgid "ui.chooseAVendorBiosImageOrEnterAnAbsolutePath"
+msgstr "Choose a vendor BIOS image or enter an absolute path"
+
+msgid "ui.compatibilityRule"
+msgstr "Compatibility rule"
+
+#. Badge beside the option the app recommends, in capitals.
+msgid "ui.recommended"
+msgstr "RECOMMENDED"
+
+msgid "ui.noApplicableRulesInThisCatalog"
+msgstr "No compatible patches were found."
+
+msgid "ui.explicitRiskAcknowledgements"
+msgstr "Confirm the selected changes"
+
+msgid "ui.iReviewedThisRiskForTheAnalyzedFirmware"
+msgstr "I checked this change against the analyzed image."
+
+msgid "ui.patchEveryDetectedDxeFirmwareDomain"
+msgstr "Add the driver to all boot and recovery areas"
+
+msgid "ui.patchEveryDxeDomainExplanation"
+msgstr "This also changes the BIOS recovery areas. You must have USB Flashback or an external SPI programmer that can restore the BIOS even if the computer cannot start."
+
+msgid "ui.checkCurrentBootRustDxeStatus"
+msgstr "Check driver after restart"
+
+msgid "ui.deploymentPackageDestination"
+msgstr "Deployment package destination"
+
+msgid "ui.reviewTheResultInTheOwningToolThenRecordThisStep"
+msgstr "If the result checked out in that tool, record this step as completed."
+
+msgid "ui.discardUnsavedEditsAndRefreshHardware"
+msgstr "Discard unsaved edits and refresh hardware?"
+
+msgid "ui.blocked"
+msgstr "Blocked"
+
+msgid "ui.theAnalyzerFoundNoSupportedMatch"
+msgstr "The analyzer found no supported match."
+
+msgid "ui.deploymentPlan"
+msgstr "Deployment plan"
+
+msgid "ui.compareCurrentHardwareBiosTopologyAndSourceImage"
+msgstr "Check this computer and BIOS image"
+
+msgid "ui.recordTheFirmwareRecoveryRoute"
+msgstr "Record the firmware recovery route"
+
+msgid "ui.preserveAndHashTheSourceFirmwareImage"
+msgstr "Back up the original BIOS image"
+
+msgid "ui.buildAndInspectTheRustDxeDriver"
+msgstr "Prepare the NvStrapsReBar driver"
+
+msgid "ui.injectTheDriverAndInspectTheFirmwareArtifact"
+msgstr "Add the driver to the BIOS image"
+
+msgid "ui.flashWithTheDocumentedVendorRoute"
+msgstr "Flash with the documented vendor route"
+
+msgid "ui.confirmFirmwareSetupValues"
+msgstr "Confirm firmware setup values"
+
+msgid "ui.bootWindowsAfterTheFirmwareHandoff"
+msgstr "Start Windows after BIOS installation"
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.bootWindowsAfterTheFirmwareHandoff"
+msgstr "Start Linux after BIOS installation"
+
+msgid "ui.readTheFirmwareDriverStatus"
+msgstr "Read the firmware driver status"
+
+msgid "ui.writeAndReadBackTheNvstrapsrebarConfiguration"
+msgstr "Save BAR settings"
+
+msgid "ui.restartAfterConfiguration"
+msgstr "Restart after configuration"
+
+msgid "ui.observeResizableBarThroughNvidiaTelemetry"
+msgstr "Check whether Resizable BAR is active"
+
+msgid "ui.configureNvidiaApplicationProfiles"
+msgstr "Configure NVIDIA application profiles"
+
+msgid "ui.applyTheProfileSLegacyBoardPatchBundle"
+msgstr "Apply the profile's legacy-board patch bundle"
+
+msgid "ui.selectTheExportedArtifactInTheDocumentedVendorTool"
+msgstr "Select the exported BIOS image in the manufacturer's tool."
+
+msgid "ui.recordCompletionAfterTheVendorToolReportsSuccess"
+msgstr "Record completion after the vendor tool reports success."
+
+msgid "ui.keepPowerConnectedDuringFlashingAndKeepTheRecoveryFilesNearby"
+msgstr "Keep power connected during flashing and keep the recovery files nearby."
+
+msgid "ui.enableNativeRebarAndAbove4gDecodingAndDisableCsm"
+msgstr "Enable native ReBAR and Above 4G decoding, and disable CSM."
+
+msgid "ui.saveTheseFirmwareSetupValuesThenReturnToRecordTheStep"
+msgstr "Save these firmware setup values, then return to record the step."
+
+msgid "ui.enableAbove4gDecodingAndDisableCsmThisLegacyRouteUsesNvstrapsrebarInsteadOfNativeMotherboardRebar"
+msgstr "Enable Above 4G decoding and disable CSM. This legacy route uses NvStrapsReBar instead of native motherboard ReBAR."
+
+msgid "ui.manualStepRecordedInTheDeploymentPlan"
+msgstr "Manual step recorded in the deployment plan."
+
+msgid "ui.currentBootAndRustDxeStatusRecorded"
+msgstr "Driver running after restart"
+
+msgid "ui.currentWindowsBootAndRustDxeStatusRecorded"
+msgstr "The driver is running. Continue with BAR settings."
+
+msgid "ui.deploymentConfigurationWrittenAndReadBack"
+msgstr "BAR settings saved. Restart Windows to apply them."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.deploymentConfigurationWrittenAndReadBack"
+msgstr "BAR settings saved. Restart Linux to apply them."
+
+msgid "ui.configurationRestartDetailsLoadedForReview"
+msgstr "Configuration restart details loaded for review."
+
+msgid "ui.configurationRestartRequestAccepted"
+msgstr "Configuration restart request accepted"
+
+msgid "ui.windowsAcceptedTheRestartRequestReturnAfterTheNextBoot"
+msgstr "Windows accepted the restart request. Return after the next boot."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.windowsAcceptedTheRestartRequestReturnAfterTheNextBoot"
+msgstr "Linux accepted the restart request. Return after the next boot."
+
+msgid "ui.windowsBootTimeRecorded"
+msgstr "Windows boot time recorded"
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.windowsBootTimeRecorded"
+msgstr "Linux boot time recorded"
+
+msgid "ui.windowsBootAfterTheConfigurationReadBackRecorded"
+msgstr "Windows restarted after the settings were saved."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.windowsBootAfterTheConfigurationReadBackRecorded"
+msgstr "Linux restarted after the settings were saved."
+
+msgid "ui.resizableBarObserved"
+msgstr "Resizable BAR observed"
+
+msgid "ui.nvidiaBar1DataRecordedForThisProfile"
+msgstr "Resizable BAR is active on this profile's GPUs."
+
+msgid "ui.chooseAndInspectTheFirmwareImageFirst"
+msgstr "Choose and inspect the firmware image first."
+
+msgid "ui.sourceFirmwareInspectedSizeAndSha256Recorded"
+msgstr "BIOS image loaded."
+
+msgid "ui.analyzeThisFirmwareImageBeforeSelectingLegacyRules"
+msgstr "Analyze this firmware image before selecting legacy rules."
+
+msgid "ui.waitForTheImageAnalysisToFinish"
+msgstr "Wait for the image analysis to finish."
+
+msgid "ui.legacyAnalysisCompleteSourceFingerprintAndRuleResultsRecorded"
+msgstr "Analysis complete. Choose the patches below."
+
+msgid "ui.selectedLegacyRulesAreLinkedToThisFirmwareFingerprintTheProfileIsReadyToCreate"
+msgstr "Selected patches are linked to this image. The profile is ready to create."
+
+msgid "ui.above4gDecodingCompatibilityRule"
+msgstr "Above 4G decoding compatibility rule"
+
+msgid "ui.dsdtResourceWindowCompatibilityPatch"
+msgstr "DSDT resource-window compatibility patch"
+
+msgid "ui.compressedVendorSpecificCompatibilityPatch"
+msgstr "Compressed vendor-specific compatibility patch"
+
+msgid "ui.thisBuildDoesNotSupportTheCompressedSection"
+msgstr "This build does not support the compressed section."
+
+msgid "ui.useMFlashToSelectTheExportedVendorFormatImage"
+msgstr "Use M-FLASH to select the exported vendor-format image."
+
+msgid "ui.msiFlashBiosButtonRecoveryMsiRomAtUsbRootRearFlashBiosPortPhysicalButton"
+msgstr "MSI Flash BIOS Button recovery: MSI.ROM at USB root, rear Flash BIOS port, physical button."
+
+msgid "ui.machineProfileCreatedSourceImageFingerprintRecorded"
+msgstr "Profile created."
+
+msgid "ui.firmwareArtifactPreparedRustDriverInsertedAndSha256Recorded"
+msgstr "BIOS image prepared. Export it for installation."
+
+msgid "ui.currentManualStepLoadedForReview"
+msgstr "Current manual step loaded for review."
+
+msgid "ui.deploymentPackageExportedOpenItInTheVendorToolForFlashing"
+msgstr "Deployment package exported · open it in the vendor tool for flashing."
+
+msgid "ui.firmwareSetupRestartDetailsLoadedForReview"
+msgstr "Firmware setup restart details loaded for review."
+
+msgid "ui.windowsIsNotRunningInUefiModeFirmwareVariablesAreUnavailable"
+msgstr "Windows must boot in UEFI mode to use these settings."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.windowsIsNotRunningInUefiModeFirmwareVariablesAreUnavailable"
+msgstr "Linux must boot in UEFI mode to use these settings."
+
+msgid "ui.administratorAccessIsRequiredToReadOrSaveUefiSettings"
+msgstr "Administrator access is required to read or save UEFI settings."
+
+msgid "ui.noNvidiaDisplayAdaptersWereDetected"
+msgstr "No NVIDIA display adapters were detected."
+
+msgid "ui.s3ResumeReconfigurationIsDisabledTestS3ResumeOnThisComputer"
+msgstr "Check that graphics work after waking from sleep (S3)."
+
+msgid "ui.theCurrentSettingsDoNotSelectAnyDetectedNvidiaGpu"
+msgstr "No NVIDIA GPU in this PC is expanded with these settings."
+
+msgid "ui.general"
+msgstr "General"
+
+msgid "ui.dsdtModification"
+msgstr "DSDT modification"
+
+msgid "ui.nvramWhitelistChange"
+msgstr "NVRAM whitelist change"
+
+msgid "ui.usbControllerBlacklist"
+msgstr "USB controller blacklist"
+
+msgid "ui.automated"
+msgstr "Automated"
+
+msgid "ui.physicalConfirmation"
+msgstr "Physical confirmation"
+
+msgid "ui.manualFirmwareGate"
+msgstr "Manual firmware step"
+
+msgid "ui.externalTool"
+msgstr "External tool"
+
+msgid "ui.restartGate"
+msgstr "Restart step"
+
+msgid "ui.completed"
+msgstr "completed"
+
+msgid "ui.ready"
+msgstr "ready"
+
+msgid "ui.pending"
+msgstr "pending"
+
+msgid "ui.applicable"
+msgstr "applicable"
+
+msgid "ui.absent"
+msgstr "absent"
+
+msgid "ui.blockedState"
+msgstr "blocked"
+
+msgid "ui.section"
+msgstr "section"
+
+msgid "ui.requires"
+msgstr "Requires"
+
+#, python-brace-format
+msgid "ui.ruleMatchScope"
+msgstr "Rule {rule} match scope"
+
+#, python-brace-format
+msgid "ui.completionRecordedAt"
+msgstr "Completion recorded at {time}."
+
+#, python-brace-format
+msgid "ui.configurationSaved"
+msgstr "{bytes} bytes · saved {time}. A Windows restart is still required."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+#, python-brace-format
+msgctxt "linux"
+msgid "ui.configurationSaved"
+msgstr "{bytes} bytes · saved {time}. A Linux restart is still required."
+
+#, python-brace-format
+msgid "ui.bootRecordedAfterConfiguration"
+msgstr "Boot {bootTime} is later than configuration read-back {savedTime}."
+
+#, python-brace-format
+msgid "ui.profileGpusObserved"
+msgstr "All profile GPUs observed · XML {hash}."
+
+#, python-brace-format
+msgid "ui.editorProcessLaunched"
+msgstr "Editor process {processId} launched · next: edit the policy and record the result."
+
+#, python-brace-format
+msgid "ui.legacyProfileCreated"
+msgstr "Profile created with {ruleCount} compatibility patches."
+
+msgid "ui.legacyProfileCreatedWithOneRule"
+msgstr "Profile created with 1 compatibility patch."
+
+#, python-brace-format
+msgid "ui.hardwareCheckDifferences"
+msgstr "Hardware check found {differenceCount} difference(s); deployment remains blocked until the selected profile matches."
+
+#, python-brace-format
+msgid "ui.analysisFailedRetryImage"
+msgstr "Analysis failed: {detail} Retry this image."
+
+#, python-brace-format
+msgid "ui.deploymentOperationFailed"
+msgstr "Deployment operation failed · {detail}"
+
+msgid "ui.firmwareInjectionInvalidDriverFfs"
+msgstr "The bundled DXE driver is invalid. Reinstall or update NvStrapsReBar, then try again."
+
+msgid "ui.firmwareInjectionInvalidFirmware"
+msgstr "The selected file is not a supported firmware image. Download a fresh BIOS image for this motherboard from the manufacturer, then select it again."
+
+msgid "ui.firmwareInjectionDriverAlreadyPresent"
+msgstr "The selected firmware already contains the NvStrapsReBar DXE driver. Select an unmodified vendor image."
+
+msgid "ui.firmwareInjectionCompressionFailure"
+msgstr "A compressed firmware region could not be rebuilt. Select another official BIOS version for this motherboard."
+
+msgid "ui.firmwareInjectionUnsupportedCapsule"
+msgstr "This BIOS update file cannot be used here. Use a full BIOS backup read from the motherboard, or a BIOS-region backup with a verified region map. Do not extract and reuse part of this update file."
+
+msgid "ui.firmwareInjectionMalformedCapsule"
+msgstr "The selected firmware capsule is damaged or malformed. Download a fresh copy from the manufacturer, then select it again."
+
+msgid "ui.firmwareInjectionAmbiguousDxeTargets"
+msgstr "This BIOS has multiple boot or recovery areas. To change all of them, choose USB Flashback or External SPI programmer as the recovery method, confirm the instructions, select “Add the driver to all boot and recovery areas,” then create the profile again."
+
+msgid "ui.firmwareInjectionIncompleteDxeTargetCensus"
+msgstr "Parts of this BIOS image could not be read. Select another official BIOS version for this motherboard."
+
+msgid "ui.firmwareInjectionUnsupportedDxeTarget"
+msgstr "This BIOS image format cannot be rebuilt. Select another official BIOS version for this motherboard."
+
+msgid "ui.firmwareInjectionNoDxeVolume"
+msgstr "No place to add the driver was found. Select another official BIOS image for this motherboard."
+
+#, python-brace-format
+msgid "ui.firmwareInjectionInsufficientDxeSpace"
+msgstr "There is not enough room for the driver ({availableBytes} bytes free; {requiredBytes} needed). Select another official BIOS version for this motherboard."
+
+#, python-brace-format
+msgid "ui.firmwareInjectionRecompressedContainerTooLarge"
+msgstr "The updated BIOS data is too large ({requiredBytes} bytes; space for {availableBytes}). Select another official BIOS version for this motherboard."
+
+#, python-brace-format
+msgid "ui.configureOperationFailed"
+msgstr "Configuration operation failed · {detail}"
+
+msgid "ui.barSettingsErrorStaleTopology"
+msgstr "The GPU or PCI topology changed. Refresh the system, review the draft, and save again."
+
+msgid "ui.barSettingsErrorStaleConfiguration"
+msgstr "The saved BAR configuration changed. Refresh the system before applying this draft."
+
+msgid "ui.barSettingsErrorControlNotObserved"
+msgstr "BAR Settings are no longer available. Refresh the system to check the current state."
+
+msgid "ui.barSettingsErrorReadbackMismatch"
+msgstr "The saved values differ from your changes. Refresh the system and review the settings before retrying."
+
+msgid "ui.driverStatusUnavailable"
+msgstr "Driver status unavailable"
+
+msgid "ui.driverAdviceCleared"
+msgstr "NvStrapsReBar turned expansion off after a BIOS setup change or CMOS reset. Check your BIOS settings, then turn expansion back on and save."
+
+msgid "ui.driverAdviceGpuUnconfigured"
+msgstr "The saved configuration has no GPU details. Saving again from BAR Settings fills them in."
+
+msgid "ui.driverAdviceStrapsUnconfirmed"
+msgstr "The selected size has not been confirmed. Try choosing a target PCI BAR size."
+
+msgid "ui.driverAdviceCapabilityMissing"
+msgstr "The GPU does not list adjustable BAR sizes. Try “Allow sizes not listed by the GPU.”"
+
+msgid "ui.driverAdviceHardwareMismatch"
+msgstr "The saved configuration no longer matches the hardware — this happens after changing GPUs or slots. Refresh the system and save again."
+
+msgid "ui.driverAdviceSetupVariable"
+msgstr "BIOS settings changes could not be detected. Turning off “Turn off expansion if BIOS settings change” skips this check."
+
+msgid "ui.driverAdviceEfiError"
+msgstr "The driver encountered an error during startup. Restart Windows; if the error returns, save your settings again."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.driverAdviceEfiError"
+msgstr "The driver encountered an error during startup. Restart Linux; if the error returns, save your settings again."
+
+msgid "ui.driverAdviceParseError"
+msgstr "The saved configuration could not be read. Saving again rewrites it."
+
+msgid "ui.machineIdentityUnavailable"
+msgstr "Machine identity unavailable"
+
+msgid "ui.driverNotLoaded"
+msgstr "Not loaded"
+
+msgid "ui.driverGpuUnconfigured"
+msgstr "GPU unconfigured"
+
+msgid "ui.driverUnconfigured"
+msgstr "Unconfigured"
+
+msgid "ui.driverCleared"
+msgstr "Cleared"
+
+msgid "ui.driverBridgeFound"
+msgstr "GPU connection found"
+
+msgid "ui.driverGpuFound"
+msgstr "GPU found"
+
+msgid "ui.driverStrapsConfigured"
+msgstr "GPU-side ReBAR configured"
+
+msgid "ui.driverStrapsPreconfigured"
+msgstr "GPU side already configured"
+
+msgid "ui.driverStrapsConfirmed"
+msgstr "GPU expansion setting confirmed"
+
+msgid "ui.driverDelayElapsed"
+msgstr "GPU ready for setup"
+
+msgid "ui.driverPciRebarConfigured"
+msgstr "GPU PCI ReBAR configured"
+
+msgid "ui.driverStrapsUnconfirmed"
+msgstr "GPU expansion setting not confirmed"
+
+msgid "ui.driverSizeOverride"
+msgstr "Custom GPU size applied"
+
+msgid "ui.driverCapabilityMissing"
+msgstr "ReBAR capability not advertised"
+
+msgid "ui.driverGpuExcluded"
+msgstr "GPU excluded"
+
+msgid "ui.driverMissingBridge"
+msgstr "GPU connection settings missing"
+
+msgid "ui.driverBadBridge"
+msgstr "GPU connection settings invalid"
+
+msgid "ui.driverBridgeOrder"
+msgstr "GPU connection could not be configured"
+
+msgid "ui.driverMissingGpu"
+msgstr "GPU settings missing"
+
+msgid "ui.driverBadGpu"
+msgstr "Improper GPU BAR configuration"
+
+msgid "ui.driverBadSetupAttributes"
+msgstr "BIOS settings could not be read"
+
+msgid "ui.driverAmbiguousSetup"
+msgstr "BIOS settings could not be identified"
+
+msgid "ui.driverMissingSetup"
+msgstr "BIOS settings not found"
+
+msgid "ui.driverAllocationError"
+msgstr "EFI allocation error"
+
+msgid "ui.driverEfiError"
+msgstr "Internal EFI error"
+
+msgid "ui.driverNvarApiError"
+msgstr "Settings access failed"
+
+msgid "ui.driverParseError"
+msgstr "Configuration parse error"
+
+msgid "ui.driverUnknown"
+msgstr "Unknown driver status"
+
+msgid "ui.currentProfileMatchesHardware"
+msgstr "Current hardware, GPU topology, BIOS, and source image match the profile."
+
+msgid "ui.packageDestinationSelected"
+msgstr "Package destination selected."
+
+msgid "ui.restartingToFirmwareSetup"
+msgstr "Windows is restarting to firmware setup."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.restartingToFirmwareSetup"
+msgstr "The PC is restarting to firmware setup."
+
+msgid "ui.addDsdtRiskAcknowledgement"
+msgstr "Confirm the DSDT modification below to continue."
+
+msgid "ui.addNvramRiskAcknowledgement"
+msgstr "Confirm the NVRAM whitelist change below to continue."
+
+msgid "ui.addUsbRiskAcknowledgement"
+msgstr "Confirm the USB controller blacklist change below to continue."
+
+msgid "ui.selectAtLeastOneRuleReportedAsApplicableByTheAnalyzer"
+msgstr "Select at least one rule reported as applicable by the analyzer."
+
+msgid "ui.returnAfterWindowsBootsThenCheckTheBootTime"
+msgstr "After Windows starts, return here and check that it restarted."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.returnAfterWindowsBootsThenCheckTheBootTime"
+msgstr "After Linux starts, return here and check that it restarted."
+
+#, python-brace-format
+msgid "ui.driverRawAndBootStepsRecorded"
+msgstr "Driver status {raw} · boot and driver steps recorded."
+
+msgid "ui.haswellAbove4g"
+msgstr "Haswell Above 4G"
+
+msgid "ui.ivyBridgeUsb3"
+msgstr "Ivy Bridge USB 3"
+
+msgid "ui.haswellUsb3"
+msgstr "Haswell USB 3"
+
+msgid "ui.broadwellUsb3"
+msgstr "Broadwell USB 3"
+
+msgid "ui.mixedResizableBarApertures"
+msgstr "Mixed Resizable BAR apertures"
+
+msgid "ui.apertureExpanded"
+msgstr "Expanded aperture"
+
+msgid "ui.apertureLegacy256Mib"
+msgstr "256 MiB aperture"
+
+msgid "ui.apertureIndeterminate"
+msgstr "Aperture unavailable"
+
+msgid "ui.configurationNotNeeded"
+msgstr "Not needed"
+
+msgid "ui.patchConfigurationAvailable"
+msgstr "Available"
+
+msgid "ui.patchConfigurationUnavailable"
+msgstr "Unavailable"
+
+msgid "ui.patchConfigurationRegistryExcluded"
+msgstr "Excluded — known problems on this model"
+
+msgid "ui.patchConfigurationIndeterminate"
+msgstr "Indeterminate"
+
+msgid "ui.alreadyAbsentCompatibilityPattern"
+msgstr "Already absent compatibility pattern"
+
+msgid "ui.showInstallSteps"
+msgstr "Show the install steps"
+
+msgid "ui.copyAddress"
+msgstr "Copy address"
+
+msgid "ui.addressCopied"
+msgstr "Copied"
+
+msgid "ui.pickFile"
+msgstr "Choose file"
+
+msgid "ui.getStarted"
+msgstr "Get started"
+
+msgid "ui.reopenAsAdministrator"
+msgstr "Reopen as administrator"
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.reopenAsAdministrator"
+msgstr "Grant administrator rights"
+
+msgid "ui.analyzeFile"
+msgstr "Analyze file"
+
+msgid "ui.analyzingFile"
+msgstr "Analyzing"
+
+msgid "ui.analyzeFileAgain"
+msgstr "Analyze again"
+
+msgid "ui.record"
+msgstr "Record"
+
+msgid "ui.menu"
+msgstr "Menu"
+
+msgid "ui.menuRefresh"
+msgstr "Check this PC again"
+
+#, python-brace-format
+msgid "ui.menuVersion"
+msgstr "Version {version}"
+
+msgid "ui.menuInstallRecord"
+msgstr "Installation record"
+
+msgid "ui.menuNewPreparation"
+msgstr "Prepare another BIOS file"
+
+msgid "ui.menuOpenPreparation"
+msgstr "Open an earlier preparation"
+
+msgid "ui.chipOn"
+msgstr "Resizable BAR on"
+
+#, python-brace-format
+msgid "ui.chipOnWithSize"
+msgstr "Resizable BAR on · {size}"
+
+msgid "ui.chipOff"
+msgstr "Resizable BAR off"
+
+#, python-brace-format
+msgid "ui.chipOffWithSize"
+msgstr "Resizable BAR off · {size}"
+
+msgid "ui.chipMixed"
+msgstr "Resizable BAR partly on"
+
+msgid "ui.chipChecking"
+msgstr "Checking"
+
+msgid "ui.chipUnknown"
+msgstr "Needs a check"
+
+msgid "ui.breadcrumb"
+msgstr "Location"
+
+msgid "ui.home"
+msgstr "Home"
+
+msgid "ui.next"
+msgstr "Next"
+
+msgid "ui.done"
+msgstr "Done"
+
+msgid "ui.restart"
+msgstr "Restart"
+
+msgid "ui.optional"
+msgstr "Optional"
+
+msgid "ui.now"
+msgstr "Now"
+
+msgid "ui.before"
+msgstr "Before"
+
+msgid "ui.whenOn"
+msgstr "When on"
+
+#, python-brace-format
+msgid "ui.nowWithGpu"
+msgstr "Now · {gpu}"
+
+#, python-brace-format
+msgid "ui.compareNowAndOn"
+msgstr "Now 256 MiB, {size} when on"
+
+#, python-brace-format
+msgid "ui.compareBeforeAndNow"
+msgstr "Before 256 MiB, now {size}"
+
+msgid "ui.setupProgress"
+msgstr "Setup progress"
+
+msgid "ui.stagePrepare"
+msgstr "Prepare"
+
+msgid "ui.stagePrepareDetail"
+msgstr "Make the BIOS file"
+
+msgid "ui.stageInstall"
+msgstr "Install"
+
+msgid "ui.stageInstallDetail"
+msgstr "Install in BIOS setup"
+
+msgid "ui.stageTurnOn"
+msgstr "Turn on"
+
+msgid "ui.stageTurnOnDetail"
+msgstr "Save, then restart"
+
+msgid "ui.stageFinish"
+msgstr "Finish"
+
+msgid "ui.stageFinishDetail"
+msgstr "Check the new size"
+
+msgid "ui.stageStateDone"
+msgstr "Done"
+
+msgid "ui.stageStateNow"
+msgstr "Now"
+
+msgid "ui.stageStateNext"
+msgstr "Next"
+
+msgid "ui.closeAndContinueLater"
+msgstr "After closing the app, it continues from this step next time."
+
+msgid "ui.installRecordInMenu"
+msgstr "The installation record is in Menu › Installation record."
+
+msgid "ui.stageLabelPrepare"
+msgstr "Step 1 · Prepare"
+
+#, python-brace-format
+msgid "ui.stageLabelPrepareQuestion"
+msgstr "Step 1 · Prepare · Choice {number} of 3"
+
+msgid "ui.stageLabelInstall"
+msgstr "Step 2 · Install"
+
+msgid "ui.stageLabelTurnOn"
+msgstr "Step 3 · Turn on"
+
+msgid "ui.stageLabelFinish"
+msgstr "Step 4 · Finish"
+
+msgid "ui.checkWordDone"
+msgstr "Done"
+
+msgid "ui.checkWordRunning"
+msgstr "Running"
+
+msgid "ui.checkWordWaiting"
+msgstr "Waiting"
+
+msgid "ui.checkWordConfirmed"
+msgstr "Confirmed"
+
+msgid "ui.checkWordSupported"
+msgstr "Supported"
+
+msgid "ui.checkWordNeeded"
+msgstr "Needed"
+
+msgid "ui.checkWordNotFound"
+msgstr "Not found"
+
+msgid "ui.checkWordChecking"
+msgstr "Checking"
+
+msgid "ui.checkWordBefore"
+msgstr "Not checked yet"
+
+msgid "ui.checkWordAuto"
+msgstr "Checked automatically"
+
+msgid "ui.checkWordFailed"
+msgstr "Check again"
+
+msgid "ui.taskDidNotFinish"
+msgstr "This step did not finish"
+
+msgid "ui.homeEyebrow"
+msgstr "This PC · this boot"
+
+#, python-brace-format
+msgid "ui.homeEyebrowGpu"
+msgstr "This PC · {gpu} · this boot"
+
+msgid "ui.homeStartTitle"
+msgstr "You can turn on Resizable BAR"
+
+#, python-brace-format
+msgid "ui.homeStartLead"
+msgstr "The graphics memory the CPU can reach at once grows from 256 MiB to {size}."
+
+msgid "ui.homeStartLeadGeneric"
+msgstr "The graphics memory the CPU can reach at once grows beyond 256 MiB."
+
+msgid "ui.homeStartHint"
+msgstr "In step 1 you choose the BIOS file and the app makes the install file."
+
+msgid "ui.yourSteps"
+msgstr "Your steps"
+
+msgid "ui.whatYouNeed"
+msgstr "What you need"
+
+msgid "ui.homeTodoPick"
+msgstr "Choose the BIOS file"
+
+msgid "ui.homeTodoPickDetail"
+msgstr "Choose the file from the motherboard maker's website. The app makes the install file and saves it to USB."
+
+msgid "ui.homeTodoPickDetailMsi"
+msgstr "Choose the file from the MSI website. The app makes the install file and saves it to USB."
+
+msgid "ui.homeTodoInstall"
+msgstr "Install in BIOS setup"
+
+msgid "ui.homeTodoInstallDetail"
+msgstr "Install it with the maker's tool and change a few settings. Each step appears in the app."
+
+msgid "ui.homeTodoInstallDetailMsi"
+msgstr "Install it with M-FLASH and change three settings. Each step appears in the app."
+
+msgid "ui.homeTodoRestart"
+msgstr "Restart"
+
+msgid "ui.homeTodoRestartDetail"
+msgstr "The new size is checked automatically."
+
+msgid "ui.needBiosFile"
+msgstr "The official BIOS file for this motherboard"
+
+msgid "ui.needBiosFileDetail"
+msgstr "Download it from the motherboard maker's website"
+
+msgid "ui.needBiosFileDetailMsi"
+msgstr "Download it from the MSI website"
+
+msgid "ui.needUsb"
+msgstr "One USB drive"
+
+msgid "ui.needUsbDetail"
+msgstr "For the install file and the original for recovery"
+
+msgid "ui.needRestarts"
+msgstr "A few restarts"
+
+msgid "ui.needRestartsDetail"
+msgstr "One into BIOS setup and one to apply the settings. The PC also restarts during the BIOS install."
+
+msgid "ui.checkedBeforeInstall"
+msgstr "Checked before installing"
+
+msgid "ui.pillTuringGpu"
+msgstr "RTX 20 or GTX 16 series GPU"
+
+msgid "ui.pillUefi"
+msgstr "UEFI boot"
+
+msgid "ui.pillAdmin"
+msgstr "Administrator"
+
+msgid "ui.pillCatalogBoard"
+msgstr "Board with known install and recovery steps"
+
+msgid "ui.homeContinueTitle"
+msgstr "Continue the installation"
+
+#, python-brace-format
+msgid "ui.homeContinueLead"
+msgstr "You are at step: {stage}."
+
+msgid "ui.homeContinueHint"
+msgstr "The installation continues from the step where it stopped."
+
+msgid "ui.homeOnTitle"
+msgstr "Resizable BAR is on"
+
+#, python-brace-format
+msgid "ui.homeMetaDriver"
+msgstr "NVIDIA driver {version}"
+
+msgid "ui.homeMixedTitle"
+msgstr "Only some GPUs are expanded"
+
+#, python-brace-format
+msgid "ui.homeMixedLead"
+msgstr "{gpu} is still at 256 MiB. Check its size in BAR settings."
+
+msgid "ui.homeOffTitle"
+msgstr "NvStrapsReBar is running, but expansion is off"
+
+msgid "ui.homeOffLead"
+msgstr "Changing BIOS settings or resetting CMOS turns expansion off. Check the size in BAR settings and save; it applies after the next restart."
+
+msgid "ui.homeSavedSettingsApplyAfterRestart"
+msgstr "Saved settings apply the next time Windows restarts."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.homeSavedSettingsApplyAfterRestart"
+msgstr "Saved settings apply the next time Linux restarts."
+
+msgid "ui.homeRowBarSettingsDetail"
+msgstr "Size for each GPU, and GPUs to leave out"
+
+msgid "ui.enablePerGame"
+msgstr "Turn on for each game"
+
+msgid "ui.homeRowGamesDetail"
+msgstr "Find a game and switch it on"
+
+msgid "ui.changesTitleShort"
+msgstr "When you change the BIOS or hardware"
+
+msgid "ui.homeRowChangesDetail"
+msgstr "What to do around a BIOS update, CMOS reset, or GPU change"
+
+msgid "ui.homeCheckingTitle"
+msgstr "Checking this PC"
+
+msgid "ui.homeAdminTitle"
+msgstr "Open the app as administrator"
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.homeAdminTitle"
+msgstr "Grant administrator rights"
+
+msgid "ui.homeAdminLead"
+msgstr "Reading and saving NvStrapsReBar settings needs administrator rights. After reopening, the app continues from here."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.homeAdminLead"
+msgstr "Reading and saving NvStrapsReBar settings needs administrator rights. The app stays open and continues from here."
+
+msgid "ui.homeAdminHint"
+msgstr "Choose Yes in the Windows permission prompt."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.homeAdminHint"
+msgstr "Enter your password in the system authentication dialog."
+
+msgid "ui.homeUnavailableTitle"
+msgstr "Check the Resizable BAR status again"
+
+msgid "ui.homeRefreshHint"
+msgstr "Reads this PC again."
+
+#, python-brace-format
+msgid "ui.homeCheckGpu"
+msgstr "{gpu} · RTX 20 or GTX 16 series"
+
+msgid "ui.homeCheckUefi"
+msgstr "Windows started in UEFI mode"
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.homeCheckUefi"
+msgstr "Linux started in UEFI mode"
+
+msgid "ui.pickFirmwareTitle"
+msgstr "Choose the motherboard BIOS file"
+
+#, python-brace-format
+msgid "ui.pickFirmwareLeadBoard"
+msgstr "This PC's motherboard is {board}."
+
+msgid "ui.pickFirmwareLeadGeneric"
+msgstr "You need the BIOS file from the motherboard maker's website."
+
+msgid "ui.pickFirmwareHint"
+msgstr "After you choose, the app reads the file and shows the install and recovery methods."
+
+msgid "ui.pickFirmwareStepDownloadMsi"
+msgstr "Download this motherboard's BIOS from the MSI website."
+
+msgid "ui.pickFirmwareStepDownloadDetailMsi"
+msgstr "It is under Support › BIOS. Unzip the downloaded file."
+
+msgid "ui.pickFirmwareStepChooseMsi"
+msgstr "In the unzipped folder, choose the file that starts with E7D25IMS."
+
+msgid "ui.pickFirmwareStepChooseDetailMsi"
+msgstr "That name marks the file for this motherboard. Choose it exactly as downloaded."
+
+msgid "ui.pickFirmwareStepDownload"
+msgstr "Download the latest BIOS for this motherboard from the maker's website."
+
+msgid "ui.pickFirmwareStepDownloadDetail"
+msgstr "If it comes as a ZIP file, unzip it."
+
+msgid "ui.pickFirmwareStepChoose"
+msgstr "Choose the BIOS file you downloaded."
+
+msgid "ui.pickFirmwareStepChooseDetail"
+msgstr "Choose it exactly as downloaded."
+
+msgid "ui.noFileChosen"
+msgstr "No file chosen yet"
+
+msgid "ui.noFileChosenDetail"
+msgstr "Choose the file, or drop it here."
+
+msgid "ui.dropFileHere"
+msgstr "Drop the BIOS file here"
+
+msgid "ui.dialogChooseBiosFile"
+msgstr "Choose the BIOS file"
+
+msgid "ui.enterPathInstead"
+msgstr "Type the file location instead"
+
+msgid "ui.readFile"
+msgstr "Read file"
+
+msgid "ui.backToCurrentPreparation"
+msgstr "Back to the current preparation"
+
+msgid "ui.deleteProfile"
+msgstr "Delete this record"
+
+msgid "ui.deleteProfileConfirmTitle"
+msgstr "Delete this preparation record"
+
+msgid "ui.deleteProfileConfirmBody"
+msgstr "The record and the copy of the original BIOS kept on this PC are removed. Files already saved to a USB drive stay."
+
+msgid "ui.deleteProfileConfirmAction"
+msgstr "Delete"
+
+msgid "ui.profilesEmpty"
+msgstr "No preparation records on this PC."
+
+#, python-brace-format
+msgid "ui.fileRead"
+msgstr "{size} · read"
+
+msgid "ui.otherFile"
+msgstr "Other file"
+
+msgid "ui.previousQuestion"
+msgstr "Previous choice"
+
+msgid "ui.boardQuestionTitle"
+msgstr "Choose whether BIOS setup has a Re-Size BAR item"
+
+msgid "ui.boardQuestionLead"
+msgstr "Look in the motherboard manual or in the PCI settings of BIOS setup."
+
+msgid "ui.boardQuestionHint"
+msgstr "The choice decides which BIOS settings the guide shows."
+
+msgid "ui.boardNativeTitle"
+msgstr "Has Re-Size BAR"
+
+msgid "ui.boardNativeDetail"
+msgstr "The motherboard supports Resizable BAR. NvStrapsReBar sets the size for RTX 20 and GTX 16 series GPUs."
+
+msgid "ui.boardLegacyTitle"
+msgstr "Only Above 4G Decoding"
+
+msgid "ui.boardLegacyDetail"
+msgstr "An older board. The BIOS file may need extra patches, which the next screen analyzes."
+
+msgid "ui.legacyTitle"
+msgstr "Choose the extra patches for this BIOS file"
+
+msgid "ui.legacyLead"
+msgstr "Older motherboards need a few more changes in the BIOS file. The items recommended by the analysis of this file are selected."
+
+msgid "ui.legacyAnalysisFailed"
+msgstr "Analyze the file again"
+
+msgid "ui.advancedOptions"
+msgstr "Advanced options"
+
+msgid "ui.patchEveryDxeDomainNeedsFlashbackOrSpi"
+msgstr "To use this, choose USB Flashback or an external SPI programmer as the recovery method."
+
+msgid "ui.signedFirmwareWarningTitle"
+msgstr "The maker's signature covers this part of the BIOS"
+
+msgid "ui.signedFirmwareWarningDetail"
+msgstr "NvStrapsReBar has to change a part of this BIOS file that the maker signed. A BIOS updater that checks that signature, such as M-FLASH on MSI boards, refuses the changed file."
+
+msgid "ui.routesTitle"
+msgstr "Check the install and recovery methods"
+
+msgid "ui.routesLead"
+msgstr "The methods for this motherboard are selected."
+
+msgid "ui.routesHint"
+msgstr "Pressing it records your check, keeps the original, and makes the install BIOS file."
+
+msgid "ui.routeInstall"
+msgstr "Install"
+
+msgid "ui.routeRecovery"
+msgstr "Recovery"
+
+msgid "ui.routeInstallMsiTitle"
+msgstr "M-FLASH"
+
+msgid "ui.routeInstallMsiDetail"
+msgstr "In BIOS setup, choose the install file on the USB drive and install it."
+
+msgid "ui.routeRecoveryMsiTitle"
+msgstr "Flash BIOS Button"
+
+msgid "ui.routeRecoveryMsiDetail"
+msgstr "If the PC does not start, the rear button installs the original BIOS again. The app saves MSI.ROM for this on the USB drive."
+
+msgid "ui.routesCheckManual"
+msgstr "Check in the MSI manual that both methods work on this PC."
+
+msgid "ui.chooseOtherRoutes"
+msgstr "Choose other install and recovery methods"
+
+msgid "ui.chooseOtherRoutesDetail"
+msgstr "Choose three items from the motherboard manual instead."
+
+msgid "ui.answerRouteQuestions"
+msgstr "Choose manually"
+
+msgid "ui.confirmAndMakeFile"
+msgstr "Checked · make the file"
+
+msgid "ui.installQuestionTitle"
+msgstr "Choose how to install the BIOS"
+
+msgid "ui.installQuestionLead"
+msgstr "Choose from the BIOS update section of the motherboard manual."
+
+msgid "ui.installQuestionHint"
+msgstr "The manual's address is optional."
+
+msgid "ui.methodSetupUtility"
+msgstr "Update tool in BIOS setup"
+
+msgid "ui.methodSetupUtilityDetail"
+msgstr "Tools such as M-FLASH, EZ Flash, or Q-Flash inside BIOS setup"
+
+#, python-brace-format
+msgid "ui.methodSetupUtilityDetailNamed"
+msgstr "{tool}, inside BIOS setup"
+
+msgid "ui.methodUsbFlashback"
+msgstr "USB Flashback button"
+
+msgid "ui.methodUsbFlashbackDetail"
+msgstr "A rear-panel button installs the file from a USB drive"
+
+msgid "ui.methodWindowsUtility"
+msgstr "Maker's Windows program"
+
+msgid "ui.methodWindowsUtilityDetail"
+msgstr "An update program the motherboard maker provides for Windows"
+
+msgid "ui.methodSpiProgrammer"
+msgstr "External SPI programmer"
+
+msgid "ui.methodSpiProgrammerDetail"
+msgstr "A device connected directly to the BIOS chip"
+
+msgid "ui.manualAddressLabel"
+msgstr "Manual address (optional)"
+
+msgid "ui.manualAddressDetail"
+msgstr "The address is saved in the installation record and the USB instructions."
+
+msgid "ui.manualAddressInvalid"
+msgstr "The address must start with https://. Correct it or clear the field."
+
+msgid "ui.recoveryQuestionTitle"
+msgstr "Choose how to recover if the BIOS install fails"
+
+msgid "ui.recoveryQuestionLead"
+msgstr "Choose from the BIOS recovery section of the motherboard manual."
+
+msgid "ui.recoveryQuestionHint"
+msgstr "Choose after you find this method in the manual. Pressing it records your check, keeps the original, and makes the install BIOS file."
+
+msgid "ui.recoveryNoneHint"
+msgstr "A confirmation opens before the file is made."
+
+msgid "ui.recoveryDualBios"
+msgstr "Dual BIOS"
+
+msgid "ui.recoveryDualBiosDetail"
+msgstr "The board has two BIOS chips and can start from the other one"
+
+msgid "ui.recoveryUsbFlashback"
+msgstr "USB Flashback button"
+
+msgid "ui.recoveryUsbFlashbackDetail"
+msgstr "A button installs the original even when the PC does not start"
+
+msgid "ui.recoveryVendor"
+msgstr "Maker's recovery feature"
+
+msgid "ui.recoveryVendorDetail"
+msgstr "The board restores a damaged BIOS by itself"
+
+msgid "ui.recoverySpi"
+msgstr "External SPI programmer"
+
+msgid "ui.recoverySpiDetail"
+msgstr "A device writes the original directly to the BIOS chip"
+
+msgid "ui.recoveryNone"
+msgstr "No way to recover"
+
+msgid "ui.recoveryNoneDetail"
+msgstr "The board has none of the above"
+
+msgid "ui.recoveryNoneConfirmTitle"
+msgstr "Go on without a way to recover"
+
+msgid "ui.recoveryNoneConfirmLead"
+msgstr "If any of these happens, this board cannot undo it."
+
+msgid "ui.recoveryNoneRiskInterrupted"
+msgstr "The install stops partway, for example when the power goes out, and the PC no longer starts."
+
+msgid "ui.recoveryNoneRiskNoStart"
+msgstr "The install finishes, but the changed BIOS does not start on this board and the screen stays black."
+
+msgid "ui.recoveryNoneRiskWarranty"
+msgstr "A board with a changed BIOS may be refused warranty service."
+
+msgid "ui.recoveryNoneRemedyLabel"
+msgstr "What to do then"
+
+msgid "ui.recoveryNoneRemedy"
+msgstr "A repair shop or an SPI programmer has to write the original BIOS back. That costs money and time."
+
+msgid "ui.recoveryNoneConfirmAction"
+msgstr "Make the file anyway"
+
+msgid "ui.makingTitle"
+msgstr "Making the install BIOS file"
+
+msgid "ui.makingHint"
+msgstr "When it is done, the next screen saves it to USB."
+
+msgid "ui.makingBusy"
+msgstr "Making"
+
+msgid "ui.makeBiosFile"
+msgstr "Make the BIOS file"
+
+msgid "ui.makingRowRecord"
+msgstr "Record this PC and BIOS file"
+
+msgid "ui.makingRowRecovery"
+msgstr "Record the recovery method check"
+
+msgid "ui.makingRowOriginal"
+msgstr "Keep the original BIOS"
+
+msgid "ui.makingRowDriver"
+msgstr "Prepare NvStrapsReBar"
+
+msgid "ui.makingRowLegacy"
+msgstr "Apply the extra patches"
+
+msgid "ui.makingRowInsert"
+msgstr "Add it to the BIOS file and check"
+
+msgid "ui.makingNextUsb"
+msgstr "When it is done, save it to USB"
+
+msgid "ui.makingNextUsbDetail"
+msgstr "Plug in a USB drive while you wait."
+
+msgid "ui.makingFailedTitle"
+msgstr "Choose another BIOS version"
+
+msgid "ui.makingFailedDetail"
+msgstr "Versions differ in free space, so another version can work."
+
+msgid "ui.makingFailedHint"
+msgstr "The new file is checked on the next screen."
+
+msgid "ui.makingFailedOtherVersion"
+msgstr "Download another version from the same BIOS list on the maker's website"
+
+msgid "ui.makingFailedOtherVersionDetail"
+msgstr "Choose it here and it is checked right away."
+
+msgid "ui.chooseAnotherFile"
+msgstr "Choose another file"
+
+msgid "ui.saveTitle"
+msgstr "Save to USB"
+
+msgid "ui.saveLead"
+msgstr "Plug in a USB drive and choose the drive itself (such as E:) as the location."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.saveLead"
+msgstr "Plug in a USB drive and choose the top-level folder of the mounted drive as the location."
+
+msgid "ui.saveHint"
+msgstr "The app saves an NvStrapsReBar folder to the drive you choose."
+
+msgid "ui.saveHintWithRecovery"
+msgstr "The app saves an NvStrapsReBar folder and MSI.ROM to the drive you choose."
+
+msgid "ui.saveToUsb"
+msgstr "Save to USB"
+
+msgid "ui.dialogChooseUsbFolder"
+msgstr "Choose the USB drive"
+
+msgid "ui.packageAlreadyExists"
+msgstr "This location already has the NvStrapsReBar folder for this BIOS file. Choose another drive or folder, or delete that folder first."
+
+msgid "ui.saveFileMade"
+msgstr "The install BIOS file is ready"
+
+#, python-brace-format
+msgid "ui.saveFileMadeDetail"
+msgstr "NvStrapsReBar was added to {file} and the file passed the check."
+
+msgid "ui.saveFilesTitle"
+msgstr "Files saved to the USB drive"
+
+msgid "ui.saveFileInstaller"
+msgstr "Install BIOS file"
+
+#, python-brace-format
+msgid "ui.saveFileInstallerDetail"
+msgstr "In NvStrapsReBar folder › flash folder, with the original name ({file})"
+
+msgid "ui.saveFileRecoveryMsi"
+msgstr "MSI.ROM for recovery"
+
+msgid "ui.saveFileRecoveryMsiDetail"
+msgstr "Saved at the top of the USB drive. Flash BIOS Button uses it for recovery."
+
+msgid "ui.saveFileRecovery"
+msgstr "Original BIOS for recovery"
+
+msgid "ui.saveFileRecoveryDetail"
+msgstr "In the recovery folder (original-firmware.bin)"
+
+msgid "ui.saveFileGuide"
+msgstr "Instructions"
+
+msgid "ui.saveFileGuideDetail"
+msgstr "Install and recovery steps in DEPLOYMENT.txt (English) and DEPLOYMENT.ko.txt (Korean)"
+
+msgid "ui.guideTitle"
+msgstr "Install it in BIOS setup"
+
+msgid "ui.guideLead"
+msgstr "Take a photo of these steps. DEPLOYMENT.txt on the USB drive has them too."
+
+msgid "ui.guideLeadKorean"
+msgstr "Take a photo of these steps. DEPLOYMENT.ko.txt on the USB drive has them too."
+
+msgid "ui.restartAsksFirst"
+msgstr "A confirmation opens before Windows restarts."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.restartAsksFirst"
+msgstr "A confirmation opens before the PC restarts."
+
+msgid "ui.restartIntoBios"
+msgstr "Restart into BIOS setup"
+
+msgid "ui.finishedInBios"
+msgstr "Done in BIOS setup"
+
+msgid "ui.saveSomewhereElse"
+msgstr "Save to another location"
+
+#, python-brace-format
+msgid "ui.guideMoveRecoveryFile"
+msgstr "Move {file} to the top of the USB drive."
+
+#, python-brace-format
+msgid "ui.guideMoveRecoveryFileDetail"
+msgstr "It is now at {path}. The recovery button uses it from the top of the drive."
+
+msgid "ui.guideRestart"
+msgstr "Keep the USB drive plugged in and restart into BIOS setup with the button below."
+
+#, python-brace-format
+msgid "ui.guideSavedWithRecovery"
+msgstr "The install file and the recovery {file} are on the USB drive."
+
+#, python-brace-format
+msgid "ui.guideSavedAt"
+msgstr "The files are at {path}."
+
+#, python-brace-format
+msgid "ui.guideInstallMsi"
+msgstr "In M-FLASH, choose {file} in the flash folder."
+
+#, python-brace-format
+msgid "ui.guideInstallSetupUtility"
+msgstr "In the update tool of BIOS setup, choose {file} in the flash folder."
+
+#, python-brace-format
+msgid "ui.guideInstallFlashback"
+msgstr "Install {file} from the flash folder with USB Flashback, following the maker's manual."
+
+#, python-brace-format
+msgid "ui.guideInstallWindowsUtility"
+msgstr "Install {file} from the flash folder with the maker's Windows program."
+
+#, python-brace-format
+msgid "ui.guideInstallSpi"
+msgstr "Write {file} from the flash folder with the SPI programmer."
+
+msgid "ui.guideInstallDetailMsi"
+msgstr "It is in the NvStrapsReBar folder on the USB drive. MSI.ROM is the original, kept for recovery."
+
+msgid "ui.guideInstallDetail"
+msgstr "It is in the NvStrapsReBar folder on the USB drive. The recovery folder holds the original."
+
+msgid "ui.guideKeepPower"
+msgstr "Keep the power on until the installation finishes."
+
+msgid "ui.guideKeepPowerDetailMsi"
+msgstr "When the PC turns on again, press Delete to enter BIOS setup again."
+
+msgid "ui.guideKeepPowerDetail"
+msgstr "When the PC turns on again, enter BIOS setup again."
+
+msgid "ui.guideRestartsAfterInstall"
+msgstr "The PC may restart several times."
+
+msgid "ui.guideRestartsAfterInstallDetail"
+msgstr "Some restarts take longer than usual. Wait until it starts normally."
+
+msgid "ui.guideSettings"
+msgstr "Check these settings in BIOS setup, then save."
+
+msgid "ui.settingAbove4gOn"
+msgstr "Turn on Above 4G Decoding"
+
+msgid "ui.settingCsmOff"
+msgstr "Turn off CSM"
+
+msgid "ui.settingRebarOn"
+msgstr "Turn on Re-Size BAR"
+
+msgid "ui.guideReopen"
+msgstr "Back in Windows, open this app again."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.guideReopen"
+msgstr "Back in Linux, open this app again."
+
+msgid "ui.cautionTitle"
+msgstr "If something goes wrong during installation"
+
+#, python-brace-format
+msgid "ui.cautionFlashbackFile"
+msgstr "Turn the PC off, plug the USB drive with {file} into the rear Flash BIOS port, and press the Flash BIOS button."
+
+msgid "ui.cautionFlashback"
+msgstr "Turn the PC off and install the original from the recovery folder with the USB Flashback button, following the maker's manual."
+
+msgid "ui.cautionDualBios"
+msgstr "Start from the other BIOS chip as the manual describes, then install the original from the recovery folder."
+
+msgid "ui.cautionVendorRecovery"
+msgstr "Follow the maker's recovery steps with the original in the recovery folder."
+
+msgid "ui.cautionSpi"
+msgstr "Write the original from the recovery folder to the BIOS chip with the SPI programmer."
+
+msgid "ui.cautionNone"
+msgstr "This board cannot put the original back by itself. Take the original in the recovery folder to a repair shop, or write it with an SPI programmer."
+
+msgid "ui.returnTitle"
+msgstr "Record what you did in BIOS setup"
+
+msgid "ui.returnHint"
+msgstr "After recording, the next step opens."
+
+msgid "ui.observedThisBoot"
+msgstr "Checked in this boot"
+
+msgid "ui.driverRanThisBoot"
+msgstr "NvStrapsReBar in the BIOS ran"
+
+msgid "ui.returnRecordBoth"
+msgstr "You confirm that you did these two things"
+
+msgid "ui.returnRecordSettings"
+msgstr "You confirm that you did this"
+
+msgid "ui.attestFlashMsi"
+msgstr "I installed the install BIOS file with M-FLASH and saw it finish"
+
+msgid "ui.attestFlash"
+msgstr "I installed the install BIOS file with the maker's tool and saw it finish"
+
+msgid "ui.attestSettingsNative"
+msgstr "In BIOS setup I turned on Above 4G Decoding and Re-Size BAR, turned off CSM, and saved"
+
+msgid "ui.attestSettingsLegacy"
+msgstr "In BIOS setup I turned on Above 4G Decoding, turned off CSM, and saved"
+
+msgid "ui.returnInstallOnlyDetail"
+msgstr "If you installed it but have not changed the settings yet, press Record install only."
+
+msgid "ui.recordInstallAndSettings"
+msgstr "Record install and settings"
+
+msgid "ui.recordInstallOnly"
+msgstr "Record install only"
+
+msgid "ui.recordSettings"
+msgstr "Record settings"
+
+msgid "ui.checkingDriverTitle"
+msgstr "Checking the installation"
+
+msgid "ui.checkingDriverHint"
+msgstr "Reads the NvStrapsReBar status for this boot."
+
+msgid "ui.driverRunState"
+msgstr "NvStrapsReBar running"
+
+msgid "ui.missingTitle"
+msgstr "Check two things in BIOS setup"
+
+msgid "ui.missingLead"
+msgstr "NvStrapsReBar in the BIOS did not run in this boot."
+
+msgid "ui.missingHint"
+msgstr "After checking BIOS setup and returning to Windows, it is checked again automatically."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.missingHint"
+msgstr "After checking BIOS setup and returning to Linux, it is checked again automatically."
+
+msgid "ui.missingHintManualRestart"
+msgstr "Restart Windows, enter BIOS setup while it starts, and check both items. Then open the app again."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.missingHintManualRestart"
+msgstr "Restart the PC, enter BIOS setup while it starts, and check both items. Then open the app again."
+
+msgid "ui.thingsToCheck"
+msgstr "What to check"
+
+msgid "ui.missingCheckFlash"
+msgstr "Check that the BIOS installation ran to the end."
+
+msgid "ui.missingCheckFlashDetail"
+msgstr "If it stopped halfway, do step 2 again from the start."
+
+msgid "ui.missingCheckCsm"
+msgstr "Check that CSM is off in BIOS setup."
+
+msgid "ui.missingCheckCsmDetail"
+msgstr "NvStrapsReBar needs UEFI boot with CSM off."
+
+msgid "ui.checkAgainNow"
+msgstr "Check again now"
+
+msgid "ui.checkAgain"
+msgstr "Check again"
+
+msgid "ui.backToGuide"
+msgstr "Back to the steps"
+
+msgid "ui.adminNeededTitle"
+msgstr "Administrator rights are needed to see the result"
+
+msgid "ui.adminNeededLead"
+msgstr "Reopen the app as administrator to check whether NvStrapsReBar in the BIOS ran."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.adminNeededLead"
+msgstr "Grant administrator rights to check whether NvStrapsReBar in the BIOS ran."
+
+msgid "ui.statusUnreadableTitle"
+msgstr "Check the installation again"
+
+msgid "ui.statusUnreadableLead"
+msgstr "The NvStrapsReBar status for this boot could not be read. Read this PC again."
+
+msgid "ui.checkFailedLead"
+msgstr "NvStrapsReBar ran in this boot, but the check was not recorded."
+
+msgid "ui.checkFailedHint"
+msgstr "If the graphics card or motherboard changed, compare this PC with the record."
+
+msgid "ui.noNeedToReflash"
+msgstr "No BIOS reinstall needed"
+
+msgid "ui.noNeedToReflashDetail"
+msgstr "Reopen the app as administrator to check."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.noNeedToReflashDetail"
+msgstr "Grant administrator rights to check."
+
+msgid "ui.noNeedToReflashRefresh"
+msgstr "Read this PC again to check."
+
+msgid "ui.mismatchTitle"
+msgstr "This PC differs from the first check"
+
+msgid "ui.mismatchLead"
+msgstr "The graphics card, motherboard, BIOS, or chosen BIOS file changed. Undo the change and check again, or prepare again for this PC."
+
+msgid "ui.mismatchHint"
+msgstr "Preparing again checks this PC and starts from step 1."
+
+msgid "ui.mismatchFact"
+msgstr "The install BIOS file was made for the PC as first checked"
+
+msgid "ui.mismatchFactDetail"
+msgstr "The installation stopped because the PC changed."
+
+msgid "ui.prepareForThisPc"
+msgstr "Prepare for this PC"
+
+msgid "ui.turnOnTitle"
+msgstr "Ready to turn on Resizable BAR"
+
+msgid "ui.turnOnHint"
+msgstr "Pressing it saves the settings and reads them back to check."
+
+msgid "ui.driverRunConfirmed"
+msgstr "NvStrapsReBar is running"
+
+msgid "ui.driverRunConfirmedDetail"
+msgstr "The BIOS installation and settings are recorded."
+
+msgid "ui.turnOnSizesTitle"
+msgstr "These sizes are used"
+
+msgid "ui.turnOnRegistryRule"
+msgstr "These models are known to the app, so the recommended size is used. You can change it later in BAR settings."
+
+msgid "ui.turnOnFallbackRule"
+msgstr "GPUs the app does not list are set at their current slot with the size above. You can change it later in BAR settings."
+
+#, python-brace-format
+msgid "ui.gpuAtPciLocation"
+msgstr "GPU at PCI {location}"
+
+msgid "ui.turnOnAppliesAfterRestart"
+msgstr "Saved settings apply after a restart. You can turn them off later in BAR settings."
+
+msgid "ui.saveTheseSettings"
+msgstr "Save these settings"
+
+msgid "ui.loadingRecommendation"
+msgstr "Reading the recommended settings"
+
+msgid "ui.recommendationFailed"
+msgstr "Read the recommended settings again"
+
+msgid "ui.readRecommendationAgain"
+msgstr "Read again"
+
+msgid "ui.restartTitle"
+msgstr "Restart to turn it on"
+
+msgid "ui.settingsSavedTitle"
+msgstr "Settings saved"
+
+msgid "ui.settingsSavedDetail"
+msgstr "The app saved the settings and read them back."
+
+msgid "ui.restartApplies"
+msgstr "After a restart, NvStrapsReBar applies these settings"
+
+msgid "ui.restartAppliesDetail"
+msgstr "Open this app after the restart and the result is checked automatically."
+
+msgid "ui.restartLater"
+msgstr "To do it later, use Start › Power › Restart"
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.restartLater"
+msgstr "To do it later, restart the PC from the system menu"
+
+msgid "ui.restartLaterDetail"
+msgstr "The result check needs Restart from the Power menu."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.restartLaterDetail"
+msgstr "After the restart, open this app to check the result."
+
+msgid "ui.restartNow"
+msgstr "Restart"
+
+msgid "ui.alreadyRestarted"
+msgstr "Already restarted"
+
+msgid "ui.resultCheckingTitle"
+msgstr "Checking the new size"
+
+msgid "ui.resultCheckFailedTitle"
+msgstr "Check the new size again"
+
+msgid "ui.resultCheckingHint"
+msgstr "Reads the BAR size the NVIDIA driver reports."
+
+msgid "ui.resultRowRestarted"
+msgstr "Windows restarted after the settings were saved"
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.resultRowRestarted"
+msgstr "Linux restarted after the settings were saved"
+
+msgid "ui.resultRowBar"
+msgstr "BAR size reported by the NVIDIA driver"
+
+msgid "ui.resultCheckFailedNotice"
+msgstr "Reading the BAR size did not finish"
+
+msgid "ui.doneTitle"
+msgstr "Resizable BAR is on"
+
+msgid "ui.doneHint"
+msgstr "The installation is complete. The record is in the menu."
+
+#, python-brace-format
+msgid "ui.doneSizeSource"
+msgstr "Size reported by NVIDIA driver {version} after the restart."
+
+msgid "ui.doneGamesTitle"
+msgstr "To use it in games"
+
+msgid "ui.gamesExplanation"
+msgstr "The NVIDIA driver decides per game whether to use Resizable BAR. Turn it on for the games you play."
+
+msgid "ui.doneGamesRowDetail"
+msgstr "Also on the home screen"
+
+msgid "ui.gamesTitle"
+msgstr "Turn on Resizable BAR for the games you play"
+
+msgid "ui.gamesLead"
+msgstr "The NVIDIA driver decides per game whether to use Resizable BAR."
+
+msgid "ui.gamesHint"
+msgstr "Changes apply the next time a game starts."
+
+msgid "ui.gamesReading"
+msgstr "Reading NVIDIA driver settings"
+
+msgid "ui.gamesReadFailed"
+msgstr "NVIDIA driver settings could not be read"
+
+msgid "ui.gamesReadAgain"
+msgstr "Read again"
+
+msgid "ui.gamesErrorAdministrator"
+msgstr "Reopen the app as administrator, then change it."
+
+msgid "ui.gamesErrorDriverUnavailable"
+msgstr "Install the NVIDIA graphics driver, then read again."
+
+msgid "ui.gamesErrorReadback"
+msgstr "The driver did not keep the change. Read again, then change it again."
+
+msgid "ui.gamesErrorFailed"
+msgstr "The NVIDIA driver settings did not change. Read again, then try once more."
+
+msgid "ui.gamesAdminTitle"
+msgstr "Reopen as administrator"
+
+msgid "ui.gamesAdminDetail"
+msgstr "NVIDIA driver settings change with administrator rights."
+
+msgid "ui.allGames"
+msgstr "All games"
+
+msgid "ui.allGamesDetail"
+msgstr "Applies to every game without its own setting"
+
+msgid "ui.allGamesDialogTitle"
+msgstr "Turn on Resizable BAR for all games"
+
+msgid "ui.allGamesDialogDetail"
+msgstr "Every game without its own setting uses Resizable BAR. Turn it off here for any game that slows down or stops responding."
+
+msgid "ui.allGamesTurnOn"
+msgstr "Turn on for all"
+
+msgid "ui.gamesChangedTitle"
+msgstr "Games changed on this PC"
+
+msgid "ui.findGame"
+msgstr "Find a game"
+
+msgid "ui.findGamePlaceholder"
+msgstr "Game or program name"
+
+#, python-brace-format
+msgid "ui.gamesInDriver"
+msgstr "{count} games in driver {version}"
+
+#, python-brace-format
+msgid "ui.gamesFound"
+msgstr "{count} found"
+
+#, python-brace-format
+msgid "ui.gamesShownOf"
+msgstr "Showing {shown} of {total}"
+
+msgid "ui.gamesNoMatch"
+msgstr "For a game not on the list, turn on All games."
+
+#, python-brace-format
+msgid "ui.gameAppsMore"
+msgstr "{app} and {count} more"
+
+msgid "ui.gameSourceThisPc"
+msgstr "Changed on this PC"
+
+msgid "ui.gameSourceNvidia"
+msgstr "NVIDIA default"
+
+msgid "ui.gameSourceAllGames"
+msgstr "All games setting"
+
+#, python-brace-format
+msgid "ui.gameTurnedOn"
+msgstr "{game}: on"
+
+#, python-brace-format
+msgid "ui.gameTurnedOff"
+msgstr "{game}: off"
+
+msgid "ui.allGamesTurnedOn"
+msgstr "All games: on"
+
+msgid "ui.allGamesTurnedOff"
+msgstr "All games: off"
+
+msgid "ui.gamesUndo"
+msgstr "Restore the earlier values"
+
+#, python-brace-format
+msgid "ui.gamesUndoCount"
+msgstr "Profiles changed on this PC: {count}"
+
+msgid "ui.gamesUndoFirst"
+msgstr "The first change saves the earlier values and a full copy of the NVIDIA driver settings first."
+
+msgid "ui.gamesUndoDialogTitle"
+msgstr "Restore the earlier values"
+
+#, python-brace-format
+msgid "ui.gamesUndoDialogDetail"
+msgstr "The Resizable BAR values of the profiles changed on this PC ({count}) return to what they were before the app first changed them. Other NVIDIA settings stay as they are."
+
+msgid "ui.gamesUndone"
+msgstr "Earlier values restored"
+
+msgid "ui.gamesCopyName"
+msgstr "Full copy of the NVIDIA driver settings"
+
+msgid "ui.gamesBackupSummary"
+msgstr "Undo and diagnostic log"
+
+msgid "ui.gamesLogName"
+msgstr "Diagnostic log"
+
+msgid "ui.gamesLogMeta"
+msgstr "Each NVIDIA driver settings read failure, change, and read-back"
+
+#, python-brace-format
+msgid "ui.gamesSkippedTitle"
+msgstr "Profiles that could not be read: {count}"
+
+msgid "ui.gamesSkippedDetail"
+msgstr "They are left out of the list. The diagnostic log names each one with the driver's error."
+
+#, python-brace-format
+msgid "ui.gamesBackupMeta"
+msgstr "Saved {date} · driver {version}"
+
+msgid "ui.restore"
+msgstr "Restore"
+
+msgid "ui.gamesRecordCheck"
+msgstr "Check that the games you play show Resizable BAR on."
+
+msgid "ui.gamesRecordRestart"
+msgstr "Restart games that are already running."
+
+msgid "ui.recordGamesDone"
+msgstr "Record game settings"
+
+msgid "ui.gamesRecorded"
+msgstr "Game settings are recorded"
+
+msgid "ui.changesTitle"
+msgstr "What to do when you change the BIOS or hardware"
+
+msgid "ui.changesHint"
+msgstr "Before changing a GPU, save the settings to a file first."
+
+msgid "ui.changesSetupChanged"
+msgstr "After changing BIOS settings or resetting CMOS, turn expansion on again"
+
+msgid "ui.changesSetupChangedDetail"
+msgstr "NvStrapsReBar turns expansion off then. Check BIOS settings, save the size in BAR settings, and restart."
+
+msgid "ui.changesBiosUpdated"
+msgstr "After a BIOS update, prepare again from step 1"
+
+msgid "ui.changesBiosUpdatedDetail"
+msgstr "Add NvStrapsReBar to the new BIOS file and install it again. Use Menu › Prepare another BIOS file."
+
+msgid "ui.changesSwapTitle"
+msgstr "Before changing a GPU or slot"
+
+msgid "ui.changesSwapSave"
+msgstr "Save the settings to a file."
+
+msgid "ui.changesSwapOff"
+msgstr "Turn expansion off in BAR settings and save."
+
+msgid "ui.changesSwapPower"
+msgstr "Shut the PC down and change the part."
+
+msgid "ui.changesSwapPowerDetail"
+msgstr "Afterwards, open the app, check this PC again, and save the settings again."
+
+msgid "ui.barSettingsLead"
+msgstr "Saved settings apply the next time Windows restarts."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.barSettingsLead"
+msgstr "Saved settings apply the next time Linux restarts."
+
+msgid "ui.useListedSizes"
+msgstr "Expand GPUs the app lists to their recommended size"
+
+#, python-brace-format
+msgid "ui.ruleDevice"
+msgstr "Every GPU with device {device}"
+
+#, python-brace-format
+msgid "ui.ruleSubsystem"
+msgstr "Device {device} · subsystem {subsystem}"
+
+#, python-brace-format
+msgid "ui.otherGpuRuleNamed"
+msgstr "{gpu} · slot {location}"
+
+#, python-brace-format
+msgid "ui.gpuNameWithSlot"
+msgstr "{gpu} ({location})"
+
+msgid "ui.maskRuleAllow"
+msgstr "sizes outside the GPU list allowed"
+
+msgid "ui.maskRuleListed"
+msgstr "GPU-listed sizes only"
+
+msgid "ui.barExpansion"
+msgstr "Resizable BAR expansion"
+
+msgid "ui.barExpansionDetailFallback"
+msgstr "GPUs the app lists get their recommended size; other RTX 20 and GTX 16 series GPUs get 2 GiB."
+
+msgid "ui.barExpansionDetailListed"
+msgstr "GPUs the app lists get their recommended size."
+
+msgid "ui.barExpansionDetailRules"
+msgstr "Only the sizes chosen below are used."
+
+msgid "ui.gpuSizesTitle"
+msgstr "Size for each GPU"
+
+msgid "ui.afterRestart"
+msgstr "After restart"
+
+#, python-brace-format
+msgid "ui.gpuSizeFor"
+msgstr "{gpu} size after restart"
+
+#, python-brace-format
+msgid "ui.gpuSlotNow"
+msgstr "Slot {location} · now {size}"
+
+#, python-brace-format
+msgid "ui.barSizeAutoWith"
+msgstr "Automatic ({size})"
+
+msgid "ui.barSizeAuto"
+msgstr "Automatic"
+
+msgid "ui.barSizeExcluded"
+msgstr "No expansion"
+
+msgid "ui.noTuringGpuFound"
+msgstr "No RTX 20 or GTX 16 series GPU in this PC"
+
+msgid "ui.advancedBarSummary"
+msgstr "Advanced · motherboard-side BAR size, BIOS change detection, sleep resume"
+
+msgid "ui.expandUnlistedGpus"
+msgstr "Also expand unlisted RTX 20 and GTX 16 GPUs to 2 GiB"
+
+msgid "ui.motherboardSizeLimit"
+msgstr "Motherboard-side BAR size"
+
+msgid "ui.reapplyAfterSleep"
+msgstr "Reapply settings after sleep (S3)"
+
+msgid "ui.otherGpuRules"
+msgstr "Rules for other GPUs"
+
+#, python-brace-format
+msgid "ui.otherGpuRule"
+msgstr "Device {device} · slot {location}"
+
+msgid "ui.removeRule"
+msgstr "Remove"
+
+msgid "ui.settingsFileSummary"
+msgstr "Settings file · save or load"
+
+#, python-brace-format
+msgid "ui.changesOne"
+msgstr "1 change · {item}"
+
+#, python-brace-format
+msgid "ui.changesMany"
+msgstr "{count} changes · {item} and {more} more"
+
+#, python-brace-format
+msgid "ui.changeGpuSize"
+msgstr "{gpu} {from} → {to}"
+
+msgid "ui.changeExpansionOn"
+msgstr "Expansion on"
+
+msgid "ui.changeExpansionOff"
+msgstr "Expansion off"
+
+msgid "ui.changeAdvanced"
+msgstr "Advanced settings"
+
+msgid "ui.changeOtherRules"
+msgstr "Rules for other GPUs"
+
+msgid "ui.changeSettings"
+msgstr "Settings"
+
+msgid "ui.revert"
+msgstr "Revert"
+
+#. Button. Saves the settings on the screen.
+msgid "ui.save"
+msgstr "Save"
+
+msgid "ui.unsavedChanges"
+msgstr "Unsaved changes"
+
+msgid "ui.fixBeforeSaving"
+msgstr "Fix these before saving"
+
+msgid "ui.saveBarDialogTitle"
+msgstr "Save BAR settings"
+
+msgid "ui.saveBarDialogDetail"
+msgstr "The settings are saved and read back. They apply after a restart."
+
+msgid "ui.turnOffDialogTitle"
+msgstr "Turn off Resizable BAR expansion"
+
+msgid "ui.turnOffDialogDetail"
+msgstr "The saved BAR settings are removed. Expansion turns off after a restart."
+
+msgid "ui.turnOff"
+msgstr "Turn off"
+
+msgid "ui.appliesAfterRestart"
+msgstr "Applies after a restart."
+
+msgid "ui.loadSavedSettings"
+msgstr "Load the saved settings"
+
+msgid "ui.reopenAdminToLoadSettings"
+msgstr "Reopen the app as administrator to load and change BAR settings."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.reopenAdminToLoadSettings"
+msgstr "Grant administrator rights to load and change BAR settings."
+
+msgid "ui.readPcToLoadSettings"
+msgstr "Check this PC again to load the saved settings."
+
+msgid "ui.recordCompareHint"
+msgstr "Compares this PC and the chosen BIOS file with the record."
+
+msgid "ui.compareWithThisPc"
+msgstr "Compare with this PC"
+
+msgid "ui.recordPackage"
+msgstr "Files saved to USB"
+
+msgid "ui.profilesTitle"
+msgstr "Open an earlier preparation"
+
+msgid "ui.profilesLead"
+msgstr "Each record belongs to one BIOS file prepared on this PC."
+
+msgid "ui.profileCurrent"
+msgstr "Open now"
+
+msgid "ui.restartDialogBiosTitle"
+msgstr "Restart into BIOS setup now"
+
+msgid "ui.restartDialogTitle"
+msgstr "Restart now"
+
+msgid "ui.restartDialogSaveWork"
+msgstr "Windows restarts right away. Save your work in other open programs first."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.restartDialogSaveWork"
+msgstr "The PC restarts right away. Save your work in other open programs first."
+
+msgid "ui.restartDialogBiosDetail"
+msgstr "When you are back in Windows after BIOS setup, open this app again. The result is checked automatically."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.restartDialogBiosDetail"
+msgstr "When you are back in Linux after BIOS setup, open this app again. The result is checked automatically."
+
+msgid "ui.restartDialogConfigurationDetail"
+msgstr "When Windows starts, open this app again. The new size is checked automatically."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.restartDialogConfigurationDetail"
+msgstr "When Linux starts, open this app again. The new size is checked automatically."
+
+msgid "ui.externalCrumb"
+msgstr "Without changing the BIOS"
+
+msgid "ui.homeRowExternalDetail"
+msgstr "Experimental · runs before Windows instead of flashing the BIOS"
+
+msgid "ui.homeStartExternal"
+msgstr "Without changing the BIOS"
+
+msgid "ui.externalOpenFromWarning"
+msgstr "Try without changing the BIOS file"
+
+msgid "ui.externalExperimental"
+msgstr "Experimental"
+
+msgid "ui.externalTitle"
+msgstr "Turn on Resizable BAR without changing the BIOS"
+
+msgid "ui.externalLead"
+msgstr "A small program runs before Windows at startup and increases the GPU's BAR size. The BIOS file stays unchanged."
+
+msgid "ui.externalReading"
+msgstr "Checking USB drives and boot settings…"
+
+msgid "ui.externalJourneyTitle"
+msgstr "How it works"
+
+msgid "ui.externalJourneyDiagnose"
+msgstr "Check"
+
+msgid "ui.externalJourneyDiagnoseDetail"
+msgstr "Restart once to record the GPU and available address space."
+
+msgid "ui.externalJourneyTry"
+msgstr "Try once"
+
+msgid "ui.externalJourneyTryDetail"
+msgstr "Start once with a larger BAR and check that Windows sees the new size."
+
+msgid "ui.externalJourneyKeep"
+msgstr "Every start"
+
+msgid "ui.externalJourneyKeepDetail"
+msgstr "After a successful trial, run the program whenever the PC starts."
+
+msgid "ui.externalModeTitle"
+msgstr "Where to run it"
+
+msgid "ui.externalModeUsb"
+msgstr "Try from a USB drive"
+
+msgid "ui.externalModeUsbDetail"
+msgstr "Files go only on the USB drive, not on this PC. Choose the USB drive from the firmware boot menu each time."
+
+msgid "ui.externalModeInstall"
+msgstr "Install on this PC"
+
+msgid "ui.externalModeInstallDetail"
+msgstr "Install on the EFI system partition with a separate boot entry. Try it once, then choose whether to run it on every start."
+
+msgid "ui.externalUsbTitle"
+msgstr "USB drive"
+
+msgid "ui.externalUsbNoLabel"
+msgstr "(no name)"
+
+msgid "ui.externalUsbNotFat"
+msgstr "not FAT32"
+
+msgid "ui.externalUsbForeign"
+msgstr "already has another boot program"
+
+msgid "ui.externalNoUsbTitle"
+msgstr "No usable USB drive"
+
+msgid "ui.externalNoUsbDetail"
+msgstr "Connect a FAT32 USB drive. The app adds its files and leaves other files unchanged."
+
+msgid "ui.externalLookAgain"
+msgstr "Look again"
+
+msgid "ui.externalCheckedTitle"
+msgstr "Checked"
+
+msgid "ui.externalCheckSecureBoot"
+msgstr "Secure Boot"
+
+msgid "ui.externalCheckWindowsBoot"
+msgstr "Windows Boot Manager"
+
+msgid "ui.externalCheckBitLocker"
+msgstr "BitLocker"
+
+#. State of a firmware setting such as Secure Boot: it is off.
+msgid "ui.externalWordOff"
+msgstr "Off"
+
+#. State of a firmware setting such as Secure Boot: it is on.
+msgid "ui.externalWordOn"
+msgstr "On"
+
+msgid "ui.externalWordOnEnrolled"
+msgstr "On · certificate added"
+
+msgid "ui.externalWordFound"
+msgstr "Found"
+
+msgid "ui.externalWordUnknown"
+msgstr "Unknown"
+
+msgid "ui.externalWordPausedOnRestart"
+msgstr "Pauses for each restart"
+
+msgid "ui.externalCautionTitle"
+msgstr "Not tested on a physical motherboard yet"
+
+msgid "ui.externalCautionDetail"
+msgstr "A GPU displaying the screen cannot be resized. If the check reports this, connect the monitor to the motherboard and set the BIOS to use integrated graphics first."
+
+msgid "ui.externalChooseHintUsb"
+msgstr "The check program goes on the USB drive first."
+
+msgid "ui.externalChooseHintInstall"
+msgstr "The check runs once at the next start, then Windows starts."
+
+msgid "ui.externalPrepareDiagnostic"
+msgstr "Prepare the check"
+
+msgid "ui.externalBlockedUefiTitle"
+msgstr "Windows must start in UEFI mode"
+
+msgid "ui.externalBlockedUefiLead"
+msgstr "This method runs a UEFI program before Windows. It cannot run while Windows uses legacy (CSM) boot."
+
+msgid "ui.externalBlockedAdminTitle"
+msgstr "Open the app as administrator"
+
+msgid "ui.externalBlockedAdminLead"
+msgstr "Administrator rights are needed to read boot settings and write to the EFI system partition."
+
+msgid "ui.externalBlockedSecureBootTitle"
+msgstr "Turn off Secure Boot first"
+
+msgid "ui.externalBlockedSecureBootLead"
+msgstr "The program is unsigned, so the firmware will not run it with Secure Boot on. Turn off Secure Boot in BIOS setup, then check again."
+
+msgid "ui.externalBlockedEspTitle"
+msgstr "Windows Boot Manager not found"
+
+msgid "ui.externalBlockedEspLead"
+msgstr "The app could not find the EFI system partition containing Windows Boot Manager."
+
+msgid "ui.externalSecureBootBitLockerTitle"
+msgstr "Have the BitLocker recovery key ready"
+
+msgid "ui.externalSecureBootBitLockerDetail"
+msgstr "Turning off Secure Boot can make BitLocker ask for its recovery key at the next start."
+
+msgid "ui.externalEnrollTitle"
+msgstr "Add the certificate to BIOS once"
+
+msgid "ui.externalEnrollLead"
+msgstr "To keep Secure Boot on, add the certificate used to sign these NvStrapsReBar programs to the BIOS's trusted certificates."
+
+msgid "ui.externalEnrollHint"
+msgstr "BitLocker pauses for that restart only."
+
+msgid "ui.externalEnrollRestart"
+msgstr "Restart into BIOS setup"
+
+msgid "ui.externalEnrollSaveStep"
+msgstr "Save the certificate to a USB drive"
+
+msgid "ui.externalEnrollSaveStepDetail"
+msgstr "The BIOS reads it from a FAT32 USB drive as NvStrapsReBar-db.cer."
+
+msgid "ui.externalEnrollSave"
+msgstr "Save to USB"
+
+#, python-brace-format
+msgid "ui.externalEnrollSaved"
+msgstr "Saved as {file}."
+
+msgid "ui.externalEnrollBiosStep"
+msgstr "In BIOS setup, append it to Authorized Signatures (db)"
+
+msgid "ui.externalEnrollPathMsi"
+msgstr "Settings → Security → Secure Boot → Secure Boot Mode: Custom → Key Management → Authorized Signatures (db) → Append → NvStrapsReBar-db.cer → Public Key Certificate → Yes. Save and exit with F10."
+
+msgid "ui.externalEnrollPathAsus"
+msgstr "Boot → Secure Boot → Key Management → Authorized Signatures (db) → Append → NvStrapsReBar-db.cer → Public Key Certificate → Yes. Save and exit with F10."
+
+msgid "ui.externalEnrollPathGigabyte"
+msgstr "Boot → Secure Boot → Secure Boot Mode: Custom → Key Management → Authorized Signatures (db) → Append → NvStrapsReBar-db.cer → Public Key Certificate → Yes. Save and exit."
+
+msgid "ui.externalEnrollPathOther"
+msgstr "Secure Boot → Key Management (or Key Database) → Authorized Signatures (db) → Append (or Enroll) → NvStrapsReBar-db.cer. Save and exit."
+
+msgid "ui.externalEnrollReturnStep"
+msgstr "Open this app again in Windows"
+
+msgid "ui.externalEnrollReturnStepDetail"
+msgstr "It reads the allow list again and continues."
+
+msgid "ui.externalEnrollCautionTitle"
+msgstr "Use Append only"
+
+msgid "ui.externalEnrollCautionDetail"
+msgstr "'Set New', 'Delete All' or clearing the keys also removes Microsoft's keys, and Windows or the graphics card may then fail to start. Restoring default keys and some BIOS updates remove this certificate again; add it once more afterwards."
+
+msgid "ui.externalEnrollRestartDetail"
+msgstr "When BIOS setup opens, append the certificate as this page shows."
+
+msgid "ui.externalStepDiagnose"
+msgstr "Step 1 · Check"
+
+msgid "ui.externalStepTry"
+msgstr "Step 2 · Try"
+
+msgid "ui.externalStepKeep"
+msgstr "Step 3 · Every start"
+
+msgid "ui.externalDiagnosticUsbTitle"
+msgstr "Start once from the USB drive"
+
+#, python-brace-format
+msgid "ui.externalDiagnosticUsbLead"
+msgstr "As the PC restarts, press {key} to open the boot menu and choose the {drive} USB drive. The check takes a few seconds, then Windows starts."
+
+#, python-brace-format
+msgid "ui.externalDiagnosticUsbLeadNoKey"
+msgstr "As the PC restarts, open the boot menu (usually F8, F11 or F12) and choose the {drive} USB drive. The check takes a few seconds, then Windows starts."
+
+msgid "ui.externalDiagnosticEspTitle"
+msgstr "The check runs at the next start"
+
+msgid "ui.externalDiagnosticEspLead"
+msgstr "After the restart, the check runs once and Windows starts. You do not need to press any keys."
+
+msgid "ui.externalRestartStep"
+msgstr "Restart"
+
+#, python-brace-format
+msgid "ui.externalBootMenuStep"
+msgstr "Press {key} and choose the {drive} USB drive"
+
+#, python-brace-format
+msgid "ui.externalBootMenuStepNoKey"
+msgstr "Open the boot menu and choose the {drive} USB drive"
+
+msgid "ui.externalBootMenuStepDetail"
+msgstr "If the drive appears twice, choose the entry marked UEFI."
+
+msgid "ui.externalDiagnosticRunsStep"
+msgstr "Open this app again in Windows"
+
+msgid "ui.externalDiagnosticRunsStepDetail"
+msgstr "The app reads the check results and continues here."
+
+msgid "ui.externalReopenHint"
+msgstr "After the restart, open NvStrapsReBar again."
+
+msgid "ui.externalStop"
+msgstr "Stop"
+
+msgid "ui.externalDiagnosticMissingTitle"
+msgstr "The check did not run"
+
+msgid "ui.externalDiagnosticMissingUsbLead"
+msgstr "The PC did not boot from the USB drive, or the firmware refused to run the program."
+
+msgid "ui.externalDiagnosticMissingEspLead"
+msgstr "The firmware skipped the check program at the last start."
+
+msgid "ui.externalCausesTitle"
+msgstr "What to check"
+
+msgid "ui.externalCauseSecureBoot"
+msgstr "Secure Boot"
+
+msgid "ui.externalCauseSecureBootDetail"
+msgstr "Off, or on with the NvStrapsReBar certificate added to BIOS."
+
+msgid "ui.externalCauseBootMenu"
+msgstr "Boot menu"
+
+msgid "ui.externalCauseBootMenuDetail"
+msgstr "Choose the USB drive. If it appears twice, choose the entry marked UEFI."
+
+msgid "ui.externalCauseCsm"
+msgstr "CSM"
+
+msgid "ui.externalCauseCsmDetail"
+msgstr "With CSM (legacy boot) on, some motherboards skip UEFI programs on USB drives."
+
+msgid "ui.externalDiagnoseAgain"
+msgstr "Check again"
+
+msgid "ui.externalReportReading"
+msgstr "Reading the check results…"
+
+msgid "ui.externalPickTitle"
+msgstr "Increase this GPU's BAR size"
+
+msgid "ui.externalPickLead"
+msgstr "The check found space for a larger BAR. Choose a size to try."
+
+msgid "ui.externalPickNoneTitle"
+msgstr "This PC cannot use this method yet"
+
+msgid "ui.externalPickNoneLead"
+msgstr "The check ran, but no GPU can be resized. See the reason under each GPU."
+
+msgid "ui.externalPickHint"
+msgstr "The BAR size stays unchanged until the trial."
+
+msgid "ui.externalPrepareTrial"
+msgstr "Prepare the trial"
+
+#, python-brace-format
+msgid "ui.externalGpuUnknown"
+msgstr "NVIDIA GPU at {slot}"
+
+msgid "ui.externalGpuChoose"
+msgstr "Use this GPU"
+
+msgid "ui.externalGpuChosen"
+msgstr "Selected"
+
+msgid "ui.externalSizeTitle"
+msgstr "BAR size"
+
+msgid "ui.externalSizeRecommended"
+msgstr "Recommended for this GPU"
+
+msgid "ui.externalNoGpuTitle"
+msgstr "No NVIDIA GPU found"
+
+msgid "ui.externalNoGpuDetail"
+msgstr "The check did not detect an NVIDIA graphics card on this PC."
+
+msgid "ui.externalReportIncompleteTitle"
+msgstr "The check could not read all devices"
+
+msgid "ui.externalNotPhysicalTitle"
+msgstr "These results are not from this PC"
+
+msgid "ui.externalRefusalConsole"
+msgstr "This GPU is displaying the screen, so its BAR cannot be resized. Connect the monitor to the motherboard, set the BIOS to use integrated graphics first, then check again."
+
+msgid "ui.externalRefusalDriver"
+msgstr "A firmware driver is using this GPU, so its BAR cannot be resized."
+
+msgid "ui.externalRefusalAddressSpace"
+msgstr "The BIOS left no address space for a larger BAR. Turn on Above 4G Decoding in BIOS setup, then check again."
+
+msgid "ui.externalRefusalIncomplete"
+msgstr "Some devices could not be read, so the app cannot prepare a BAR change."
+
+msgid "ui.externalRefusalGpu"
+msgstr "Only NVIDIA Turing GPUs (RTX 20 and GTX 16 series) are supported."
+
+msgid "ui.externalRefusalLayout"
+msgstr "This method does not support this GPU's connection layout."
+
+msgid "ui.externalTrialUsbTitle"
+msgstr "Start from the USB drive once more"
+
+#, python-brace-format
+msgid "ui.externalTrialUsbLead"
+msgstr "As the PC restarts, press {key} and choose the {drive} USB drive. The program sets the BAR to {size}, then starts Windows."
+
+#, python-brace-format
+msgid "ui.externalTrialUsbLeadNoKey"
+msgstr "As the PC restarts, open the boot menu and choose the {drive} USB drive. The program sets the BAR to {size}, then starts Windows."
+
+msgid "ui.externalTrialEspTitle"
+msgstr "Try it at the next start"
+
+#, python-brace-format
+msgid "ui.externalTrialEspLead"
+msgstr "At the next start, the program runs once, sets the BAR to {size} and starts Windows. Later starts stay unchanged until you choose otherwise."
+
+msgid "ui.externalAfterTrial"
+msgstr "After the trial"
+
+msgid "ui.externalTrialRecoverTitle"
+msgstr "If the screen stays black"
+
+msgid "ui.externalTrialRecoverUsb"
+msgstr "Turn off the PC, remove the USB drive and turn it on again. It starts as before."
+
+msgid "ui.externalTrialRecoverEsp"
+msgstr "Turn the PC off and on again. The trial runs only once, so the next start is as before."
+
+msgid "ui.externalTrialMissingTitle"
+msgstr "The trial did not run"
+
+msgid "ui.externalTrialMissingUsbLead"
+msgstr "The PC did not boot from the USB drive, or the program stopped before Windows started."
+
+msgid "ui.externalTrialMissingEspLead"
+msgstr "The firmware skipped the program, or the program stopped before Windows started."
+
+msgid "ui.externalTrialMissingUsbCauses"
+msgstr "Choose the USB drive from the boot menu. With Secure Boot on, the NvStrapsReBar certificate must be in BIOS."
+
+msgid "ui.externalTrialMissingEspCauses"
+msgstr "With Secure Boot on, the NvStrapsReBar certificate must be in BIOS. Some motherboards ignore a one-time boot choice when Fast Boot is on."
+
+msgid "ui.externalTryAgain"
+msgstr "Try again"
+
+msgid "ui.externalLastErrorTitle"
+msgstr "The program stopped"
+
+msgid "ui.externalLastErrorSuccessor"
+msgstr "Windows Boot Manager differs from the saved version, so the program did not run it. Prepare the trial again."
+
+msgid "ui.externalLastErrorChanged"
+msgstr "Hardware or BIOS settings changed after the check. Check again."
+
+msgid "ui.externalLastErrorAddressSpace"
+msgstr "The firmware did not provide the address space needed for the BAR change. Check again."
+
+msgid "ui.externalLastErrorOther"
+msgstr "See the reason below."
+
+#, python-brace-format
+msgid "ui.externalResultTitle"
+msgstr "The BAR is now {size}"
+
+msgid "ui.externalResultUsbLead"
+msgstr "The larger BAR is used only when you boot from the USB drive. To use it on every start, install on this PC."
+
+msgid "ui.externalResultEspLead"
+msgstr "This start was the trial. Put the program first in the boot order to run it on every start."
+
+msgid "ui.externalResultNotWidenedTitle"
+msgstr "The program ran, but Windows still sees the old size"
+
+#, python-brace-format
+msgid "ui.externalResultNotWidenedLead"
+msgstr "The program measured {size}, but Windows did not use that size. Check again or stop here."
+
+msgid "ui.externalBefore"
+msgstr "Before"
+
+msgid "ui.externalInstallOnPc"
+msgstr "Install on this PC"
+
+msgid "ui.externalMakePermanent"
+msgstr "Run on every start"
+
+msgid "ui.externalMakePermanentHint"
+msgstr "Windows Boot Manager stays next in the boot order."
+
+msgid "ui.externalRemoveFromUsb"
+msgstr "Remove from USB"
+
+msgid "ui.externalInstalledTitle"
+msgstr "The BAR size increases on every start"
+
+msgid "ui.externalInstalledNotNowTitle"
+msgstr "Installed, but the BAR size did not increase this time"
+
+#, python-brace-format
+msgid "ui.externalInstalledLead"
+msgstr "The program runs before Windows on every start to set the BAR to {size}."
+
+#, python-brace-format
+msgid "ui.externalInstalledGpuDetail"
+msgstr "BAR {size} on every start"
+
+msgid "ui.externalInstalledOrder"
+msgstr "First in the boot order"
+
+msgid "ui.externalInstalledOrderDetail"
+msgstr "If the program stops, the firmware starts Windows Boot Manager next."
+
+msgid "ui.externalSuccessorChangedTitle"
+msgstr "Windows Boot Manager was updated"
+
+msgid "ui.externalSuccessorChangedDetail"
+msgstr "After an update, the program skips the new Windows Boot Manager and leaves the BAR at its old size. Update the startup settings to use the larger size again from the next start."
+
+msgid "ui.externalRepin"
+msgstr "Update startup settings"
+
+msgid "ui.externalRemoveFromPc"
+msgstr "Remove from this PC"
+
+msgid "ui.externalRestartBitLocker"
+msgstr "BitLocker protection pauses for this restart only and resumes when Windows starts."
+
+#, python-brace-format
+msgid "ui.externalRestartBootKey"
+msgstr "Press {key} as the PC starts to open the boot menu."
+
+msgid "ui.externalRemoveUsbTitle"
+msgstr "Remove from the USB drive"
+
+msgid "ui.externalRemoveUsbDetail"
+msgstr "Only files written by this app are deleted."
+
+msgid "ui.externalRemovePcTitle"
+msgstr "Remove from this PC"
+
+msgid "ui.externalRemovePcDetail"
+msgstr "The app removes its boot entry and files from the EFI system partition. From the next start, the BAR returns to its old size."
+
+msgid "ui.externalRemoveConfirm"
+msgstr "Remove"
+
+msgid "ui.externalErrorSecureBoot"
+msgstr "Secure Boot is on and BIOS does not trust these programs yet. Add the NvStrapsReBar certificate, or turn Secure Boot off."
+
+msgid "ui.externalErrorNoEsp"
+msgstr "The EFI system partition containing Windows Boot Manager was not found."
+
+msgid "ui.externalErrorForeignBootFile"
+msgstr "This USB drive already has another boot program. Use a different drive."
+
+msgid "ui.externalErrorNotFat"
+msgstr "This USB drive is not FAT32. Use a FAT32 drive."
+
+msgid "ui.externalErrorCertificateExists"
+msgstr "The USB drive already has a different NvStrapsReBar-db.cer. Remove or rename it, then save again."
+
+msgid "ui.externalErrorNoReport"
+msgstr "The check results are missing from the drive. Check again."
+
+msgid "ui.externalErrorPlan"
+msgstr "Could not prepare the BAR change for this GPU and size."
+
+msgid "ui.externalErrorNotPhysical"
+msgstr "These results are from a test machine, not this PC."
+
+msgid "ui.externalErrorBitLocker"
+msgstr "BitLocker protection is on. Pause it for the restart."
+
+msgid "ui.externalErrorNoReceipt"
+msgstr "The trial has not run yet."
+
+msgid "ui.externalErrorMediumGone"
+msgstr "The USB drive or EFI system partition can no longer be read."
+
+msgid "ui.externalErrorOther"
+msgstr "See the details below."
