@@ -16,14 +16,16 @@ test("program paths are what ships; docs, CI, tests and test tooling are not", (
   for (const file of ["src/App.tsx", "src-tauri/src/lib.rs", "crates/nvstraps-ffs/src/lib.rs",
     "public/licenses/Pretendard/LICENSE", "index.html", "package.json", "package-lock.json",
     "Cargo.toml", "Cargo.lock", "installer/NvStrapsReBar.iss", "THIRD_PARTY_NOTICES.md", "LICENSE",
-    "UEFIPatch/patches.txt", "vite.config.ts", "tsconfig.app.json"]) {
+    "UEFIPatch/patches.txt", "vite.config.ts", "tsconfig.app.json", "src/locales/index.ts",
+    "src/locales/po.ts"]) {
     assert.equal(isProgramPath(file), true, file);
   }
   for (const file of ["README.md", "README.ko.md", "AGENT.md", "docs/RUST_UEFI_PORT.md",
     "docs/releases/v1.0.0.md", "docs/frontend-gallery/home.png", ".github/workflows/Tauri.yml",
     ".github/ISSUE_TEMPLATE/bug-report.md", "tests/e2e/games.spec.ts", "tests/qemu/s3-cycle.nsh",
     "scripts/qemu-smoke.sh", "tools/release-plan.mjs", "crates/nvstraps-s3-probe/src/stub.rs",
-    "src/i18n.test.ts", "playwright.config.ts", ".gitignore", "rebar.png"]) {
+    "src/i18n.test.ts", "playwright.config.ts", ".gitignore", "rebar.png", "src/locales/en.po",
+    "src/locales/de.po", "src/locales/zh_Hans.po"]) {
     assert.equal(isProgramPath(file), false, file);
   }
 });
