@@ -1,4 +1,84 @@
 # SPDX-FileCopyrightText: 2026 115dkk <115dkk@users.noreply.hosted.weblate.org>
+# SPDX-FileCopyrightText: 2026 FasteryXD <fasteryxd@users.noreply.hosted.weblate.org>
 #
 msgid ""
-msgstr "X-Generator: Weblate\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit"
+msgstr ""
+"X-Generator: Weblate 2027.1.0.dev0\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"PO-Revision-Date: 2026-12-16 22:51+0000\n"
+"Last-Translator: FasteryXD <fasteryxd@users.noreply.hosted.weblate.org>\n"
+"Language-Team: German <https://hosted.weblate.org/projects/nvrebar/app/de/>\n"
+"Language: de\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+
+msgid "ui.overviewUefiRequired"
+msgstr "UEFI ist erforderlich"
+
+msgid "ui.retryStatusCheck"
+msgstr "Status erneut prüfen"
+
+msgid "ui.overviewNoTargetGpu"
+msgstr "Keine Turing-GPU erkannt"
+
+msgid "ui.overviewNoTargetGpuDetail"
+msgstr ""
+"Dieses Programm dient zur Konfiguration von NVIDIA-Grafikkarten der Turing-"
+"Generation. Bitte überprüfen Sie vor der Installation, welche Grafikkarten "
+"von Windows erkannt werden."
+
+#. Shown on Linux in place of the entry with the same id and no context.
+msgctxt "linux"
+msgid "ui.overviewNoTargetGpuDetail"
+msgstr ""
+"Dieses Programm dient zur Konfiguration von NVIDIA-Grafikkarten der Turing-"
+"Generation. Bitte überprüfen Sie vor der Installation, welche Grafikkarten "
+"von Linux erkannt werden."
+
+msgid "ui.continueSetup"
+msgstr "Einrichtung fortsetzen"
+
+msgid "ui.openBarSettings"
+msgstr "BAR-Einstellungen öffnen"
+
+msgid "ui.language"
+msgstr "Sprache"
+
+msgid "ui.readingSystemState"
+msgstr "Systemstatus wird abgerufen"
+
+msgid "ui.licenses"
+msgstr "Lizenzen"
+
+msgid "ui.licenseUsePretendard"
+msgstr "koreanische Schrift"
+
+msgid "ui.licenseUseJetendard"
+msgstr "Schriftart für Dateinamen, Pfade und BAR-Größen"
+
+msgid "ui.close"
+msgstr "Schließen"
+
+msgid "ui.loadingTheBundledLicenseText"
+msgstr "Lizenztext wird geladen…"
+
+msgid "ui.theBundledLicenseTextCouldNotBeLoaded"
+msgstr "Der Lizenztext konnte nicht geladen werden."
+
+msgid "ui.inspectingUefiAccessAndNvidiaAdapters"
+msgstr "Grafikkarten und Einstellungen werden überprüft…"
+
+msgid "ui.systemStateUnavailable"
+msgstr "Systemstatus unbekannt"
+
+msgid "ui.theNativeBridgeDidNotReturnASnapshot"
+msgstr ""
+"Die Systeminformationen konnten nicht geladen werden. Bitte versuchen Sie es "
+"erneut."
+
+msgid "ui.tryAgain"
+msgstr "Erneut versuchen"
+
+msgid "ui.resizableBarStatus"
+msgstr "Resizable-BAR-Status"
