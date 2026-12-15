@@ -70,6 +70,17 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run browser journeys
         run: npm run test:e2e
+      # The gallery's screens of the Linux app are taken here, on Linux, and committed from this
+      # artifact. The other screens are captured on Windows by the same script.
+      - name: Capture the Linux screens of the gallery
+        run: node scripts/capture-frontend-gallery.mjs
+      - name: Upload the Linux screens of the gallery
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-gallery
+          path: docs/frontend-gallery/*-linux-*.png
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload browser report on failure
         if: failure()
         uses: actions/upload-artifact@v7
