@@ -8,7 +8,8 @@ home, the four install steps, and the pages used after installation.
 > fixtures, so every screen carries the "PREVIEW DATA" bar. They do not show native WebView2
 > behaviour, native dialogs, firmware reads or writes, flashing, restarts, or results from NVIDIA
 > hardware. They were taken in headless Chromium on Windows, so Korean text uses the bundled
-> Pretendard and English text Segoe UI, as in the Windows app.
+> Pretendard and English text Segoe UI, as in the Windows app. The two screens of the Linux app
+> were taken in headless Chromium on Linux, by the project's CI.
 
 The 900 px captures show the smallest supported desktop window. Every image is captured at device
 scale 2.
@@ -20,9 +21,14 @@ npm run build
 node scripts/capture-frontend-gallery.mjs
 ```
 
-The script replaces every PNG in this folder. Pass name prefixes such as `11` to capture only those
-images, and set `NVSTRAPS_GALLERY_CHROMIUM` to a Chromium binary when the browser bundled with
-`@playwright/test` is not installed.
+The script replaces the PNGs of the system it runs on: the screens of the Linux app on Linux and
+all the others on Windows. Pass name prefixes such as `11` to capture only those images, and set
+`NVSTRAPS_GALLERY_CHROMIUM` to a Chromium binary when the browser bundled with `@playwright/test` is
+not installed.
+
+The screens of the Linux app need no Linux PC. The "Frontend and browser checks" job of the
+[Tauri application workflow](../../.github/workflows/Tauri.yml) captures them on every run and
+uploads them as the `linux-gallery` artifact, and the files here are copied from it.
 
 ## Home
 
@@ -131,6 +137,19 @@ These are the two that the series above has only in the other one.
 
 ![한국어 홈 화면: Resizable BAR가 켜져 있고 GPU가 8 GiB인 화면](14-home-on-ko-1180x760.png)
 
+## The Linux app
+
+The Linux app has neither the per-game switches nor the route that leaves the BIOS alone, so its
+home screen has two rows where the Windows app has four. The other screens are the same.
+
+### 15. Resizable BAR is on · Linux, English, 1180 × 760
+
+![English home screen of the Linux app with Resizable BAR on at 8 GiB and two rows below](15-linux-home-on-en-1180x760.png)
+
+### 16. Resizable BAR 켜짐 · Linux, 한국어, 1180 × 760
+
+![Linux 앱의 한국어 홈 화면: Resizable BAR가 켜져 있고 아래 항목이 둘인 화면](16-linux-home-on-ko-1180x760.png)
+
 ## Earlier captures
 
 Captures of earlier interfaces were removed when this gallery was replaced. They remain in the
@@ -139,4 +158,5 @@ repository history: [the gallery as of v1.1.2](https://github.com/115dkk/NvStrap
 ---
 
 Captured from v1.1.7 in headless Chromium 151.0.7922.34 on Windows, at device scale 2 with reduced
-motion.
+motion. The screens of the Linux app were captured from v1.1.16 on the `ubuntu-latest` runner of
+GitHub Actions, in the Chromium that `@playwright/test` installs there.

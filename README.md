@@ -68,6 +68,15 @@ expanded aperture and edits the same UEFI variable.
 
 ![Home after installation: Resizable BAR is on and the GPU is at 8 GiB, with BAR Settings, the per-game switches and the steps for a BIOS or hardware change below](docs/frontend-gallery/01-home-on-en-1180x760.png)
 
+The Linux app shows the same screen with two rows fewer:
+
+![Home in the Linux app after installation: Resizable BAR is on and the GPU is at 8 GiB, with BAR Settings and the steps for a BIOS or hardware change below, and no other rows](docs/frontend-gallery/15-linux-home-on-en-1180x760.png)
+
+Two parts of the app are for Windows only, each for its own reason. The per-game switches are
+missing on Linux because what they change does not exist there: they edit the per-game profiles of
+NVIDIA's Windows driver. The route that leaves the BIOS alone is missing because it is an
+experiment that has not been proven on a real PC yet. It will be brought to Linux after it has.
+
 ## What you need
 
 - An NVIDIA Turing GPU: GTX 1600 or RTX 2000 series.

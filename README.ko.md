@@ -63,6 +63,14 @@ Fedora에서는 `sudo dnf install ./nvstraps-rebar-<버전>-1.x86_64.rpm`으로 
 
 ![설치 뒤의 홈: Resizable BAR가 켜져 있고 GPU가 8 GiB이며, 아래에 BAR 설정, 게임마다 켜기, BIOS나 하드웨어를 바꿀 때 할 일이 있습니다](docs/frontend-gallery/14-home-on-ko-1180x760.png)
 
+Linux 앱에서는 같은 화면에 항목이 둘 적습니다.
+
+![설치 뒤 Linux 앱의 홈: Resizable BAR가 켜져 있고 GPU가 8 GiB이며, 아래에는 BAR 설정과 BIOS나 하드웨어를 바꿀 때 할 일만 있습니다](docs/frontend-gallery/16-linux-home-on-ko-1180x760.png)
+
+Windows 앱에만 있는 것이 둘이고, 이유는 서로 다릅니다. 게임마다 켜기는 NVIDIA의 Windows 드라이버에
+있는 게임별 프로필을 고치는데, Linux에는 그 프로필이 없어 넣을 수 없습니다. BIOS를 고치지 않는
+방식은 아직 실제 PC에서 확인되지 않은 실험이라 뺐습니다. 확인된 뒤에 Linux로 옮깁니다.
+
 ## 필요한 것
 
 - NVIDIA Turing GPU: GTX 1600 또는 RTX 2000 시리즈

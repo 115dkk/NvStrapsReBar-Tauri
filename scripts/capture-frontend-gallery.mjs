@@ -6,6 +6,11 @@
 // The captures show the preview fixtures only: no native WebView2, dialogs, firmware, reboot or
 // NVIDIA hardware. Set NVSTRAPS_GALLERY_CHROMIUM to a Chromium binary when the one bundled with
 // @playwright/test is not installed.
+//
+// The screens of the Linux app are captured on Linux and the others on Windows, so that each shows
+// the fonts of its own system. A run captures the images of the system it runs on and leaves the
+// rest of the folder alone. The "Frontend and browser checks" job of .github/workflows/Tauri.yml
+// captures the Linux ones and uploads them as the `linux-gallery` artifact.
 import { chromium } from "@playwright/test";
 import { mkdir, readdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -20,9 +25,12 @@ const base = `http://127.0.0.1:${port}`;
 const WIDE = { width: 1180, height: 760 };
 const NARROW = { width: 900, height: 760 };
 
-/** Opens the preview with a clean session, a system state, a language and optional scenarios. */
-async function open(page, { state = "expanded", locale = "en", session = {}, local = {} } = {}) {
-  await page.goto(base);
+/**
+ * Opens the preview with a clean session, a system state, a language and optional scenarios.
+ * `os: "linux"` makes the preview report Linux, which hides the Windows-only pages.
+ */
+async function open(page, { state = "expanded", locale = "en", os = "windows", session = {}, local = {} } = {}) {
+  await page.goto(os === "linux" ? `${base}/?os=linux` : base);
   await page.evaluate(
     ([state, locale, session, local]) => {
       localStorage.clear();
@@ -113,7 +121,10 @@ async function toExternal(page, locale) {
   await page.getByTestId("external-page").waitFor();
 }
 
-/** One entry per gallery image, in the order the README shows them. */
+/**
+ * One entry per gallery image, in the order the README shows them. A fourth element names the
+ * system the image is captured on; without one it is Windows.
+ */
 const SHOTS = [
   ["01-home-on-en", WIDE, (page) => open(page, { state: "expanded", locale: "en" })],
   ["02-home-start-ko", WIDE, (page) => open(page, { state: "not-observed", locale: "ko" })],
@@ -131,7 +142,14 @@ const SHOTS = [
   // screen and the home screen in their own language.
   ["13-home-start-en", WIDE, (page) => open(page, { state: "not-observed", locale: "en" })],
   ["14-home-on-ko", WIDE, (page) => open(page, { state: "expanded", locale: "ko" })],
+  // Home in the Linux app, which has neither the per-game switches nor the route that leaves the
+  // BIOS alone.
+  ["15-linux-home-on-en", WIDE, (page) => open(page, { state: "expanded", locale: "en", os: "linux" }), "linux"],
+  ["16-linux-home-on-ko", WIDE, (page) => open(page, { state: "expanded", locale: "ko", os: "linux" }), "linux"],
 ];
+
+const host = process.platform === "linux" ? "linux" : "windows";
+const fileName = (name, viewport) => `${name}-${viewport.width}x${viewport.height}.png`;
 
 async function main() {
   const server = await preview({ root, logLevel: "warn", preview: { host: "127.0.0.1", port, strictPort: true } });
@@ -140,11 +158,16 @@ async function main() {
   try {
     await mkdir(output, { recursive: true });
     if (only.length === 0) {
+      // Images of the other system stay: this run cannot capture them again.
+      const kept = new Set(
+        SHOTS.filter(([, , , system = "windows"]) => system !== host).map(([name, viewport]) => fileName(name, viewport)),
+      );
       for (const file of await readdir(output)) {
-        if (file.endsWith(".png")) await rm(join(output, file));
+        if (file.endsWith(".png") && !kept.has(file)) await rm(join(output, file));
       }
     }
-    for (const [name, viewport, reach] of SHOTS) {
+    for (const [name, viewport, reach, system = "windows"] of SHOTS) {
+      if (system !== host) continue;
       if (only.length > 0 && !only.some((prefix) => name.startsWith(prefix))) continue;
       const context = await browser.newContext({ viewport, deviceScaleFactor: 2, reducedMotion: "reduce" });
       const page = await context.newPage();
@@ -152,7 +175,7 @@ async function main() {
       await page.evaluate(() => document.fonts.ready);
       const missing = await page.evaluate(() => window.__NVSTRAPS_I18N_MISSING__ ?? []);
       if (missing.length > 0) throw new Error(`${name}: missing messages ${missing.join(", ")}`);
-      const file = `${name}-${viewport.width}x${viewport.height}.png`;
+      const file = fileName(name, viewport);
       await page.screenshot({ path: join(output, file) });
       console.log(`captured ${file}`);
       await context.close();
