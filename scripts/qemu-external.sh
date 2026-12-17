@@ -25,8 +25,10 @@ run_vm() {
   mcopy -s -i "${disk}" "${folder}"/* ::/
   cp -- "${VARS}" "${RUN}/${label}.vars.fd"
   local result=0
+  # QEMU has no baseboard record of its own, and the machine identity needs one.
   timeout --signal=TERM "${3:-75}s" qemu-system-x86_64 \
     -machine q35,accel=tcg -m 512 \
+    -smbios type=2,manufacturer=NvStrapsReBar,product=qemu-external \
     -drive "if=pflash,format=raw,unit=0,readonly=on,file=${CODE}" \
     -drive "if=pflash,format=raw,unit=1,file=${RUN}/${label}.vars.fd" \
     -drive "format=raw,file=${disk}" \

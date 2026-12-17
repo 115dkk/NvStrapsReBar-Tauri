@@ -8,7 +8,9 @@ if (mode === "diagnostic") {
   assert.equal(value.environment, expected);
   assert(value.devices.length > 0, "diagnostic did not enumerate any PCI devices");
   assert(value.roots.length > 0, "diagnostic did not read root configuration");
-  if (expected === "qemuModel") assert.deepEqual(value.errors, []);
+  // The physical report comes from the real census code on OVMF, the one firmware CI can run it on.
+  assert.deepEqual(value.errors, []);
+  assert.match(value.machine, expected === "physical" ? /^smbios-sha256:[0-9a-f]{64}$/ : /./);
 } else if (mode === "success") {
   for (const marker of ["aperture readback=8589934592", "EXTERNAL-HANDOFF: real LoadImage/StartImage reached successor", "restored=Ok(())", "EXTERNAL-MODEL: shared executor and chainload PASS"]) assert(text.includes(marker), `missing: ${marker}`);
   assert(!text.includes("panic; halted"));

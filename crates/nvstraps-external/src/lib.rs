@@ -7,6 +7,7 @@ pub mod execute;
 pub mod layout;
 pub mod model;
 pub mod plan;
+pub mod resource;
 
 pub use layout::*;
 pub use model::*;
