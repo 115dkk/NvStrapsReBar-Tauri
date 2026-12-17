@@ -7,7 +7,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"PO-Revision-Date: 2026-12-16 22:51+0000\n"
+"PO-Revision-Date: 2026-12-17 22:59+0000\n"
 "Last-Translator: FasteryXD <fasteryxd@users.noreply.hosted.weblate.org>\n"
 "Language-Team: German <https://hosted.weblate.org/projects/nvrebar/app/de/>\n"
 "Language: de\n"
@@ -82,3 +82,71 @@ msgstr "Erneut versuchen"
 
 msgid "ui.resizableBarStatus"
 msgstr "Resizable-BAR-Status"
+
+msgid "ui.motherboardResizableBarSupport"
+msgstr "Mainboard mit ReBAR:"
+
+#, python-brace-format
+msgid "ui.motherboardResizableBarSupportState"
+msgstr "Mainboard mit ReBAR: {status}"
+
+msgid "ui.supported"
+msgstr "Unterstützt"
+
+msgid "ui.unsupported"
+msgstr "Nicht unterstützt"
+
+msgid "ui.notInCurrentSupportList"
+msgstr "Nicht in der Kompatibilitätsliste"
+
+msgid "ui.motherboardIdentityUnavailable"
+msgstr "Mainboard nicht erkannt"
+
+msgid "ui.checkingResizableBar"
+msgstr "Resizable BAR wird geprüft…"
+
+msgid "ui.resizableBarActive"
+msgstr "Resizable BAR aktiv"
+
+msgid "ui.resizableBarStatusUnavailable"
+msgstr "Resizable-BAR-Status unbekannt"
+
+msgid "ui.bar1IsUsingThe256MibAperture"
+msgstr "BAR1 verwendet den 256-MiB-Adressbereich"
+
+msgid "ui.barSizeNotVram"
+msgstr ""
+"Die BAR-Größe beschreibt den verfügbaren Adressbereich und nicht die Größe "
+"des Grafikspeichers. Da sie nur in Zweierpotenzen angegeben werden kann, ist "
+"sie unter Umständen größer als der tatsächlich vorhandene VRAM. So wird "
+"einer Grafikkarte mit 11 GB VRAM beispielsweise ein 16-GiB-Adressbereich "
+"zugewiesen."
+
+msgid "ui.rebarVerdictUnavailableDetail"
+msgstr ""
+"Der aktuelle Status konnte nicht abgefragt werden. Bitte aktualisieren Sie "
+"das System und versuchen Sie es erneut."
+
+msgid "ui.rebarVerdictCheckingDetail"
+msgstr "Grafikkarten werden geprüft…"
+
+msgid "ui.barSettings"
+msgstr "BAR-Einstellungen"
+
+msgid "ui.configured"
+msgstr "Konfiguriert"
+
+msgid "ui.settingsIntroDetail"
+msgstr ""
+"Die vorgenommenen Änderungen werden erst nach einem Neustart von Windows "
+"wirksam."
+
+msgid "ui.savedConfigurationInvalidNotice"
+msgstr ""
+"Die aktuellen Einstellungen konnten nicht geladen werden. Beim nächsten "
+"Speichern werden sie durch die unten angezeigten Werte ersetzt."
+
+msgid "ui.savedConfigurationUnavailableRefresh"
+msgstr ""
+"Bitte aktualisieren Sie das System, um die gespeicherten Einstellungen zu "
+"laden."
