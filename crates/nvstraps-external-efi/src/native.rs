@@ -1,6 +1,7 @@
 use alloc::{format, string::String, vec::Vec};
 use core::{
     ffi::c_void,
+    fmt::Write as _,
     ptr::{self, NonNull},
     slice,
 };
@@ -108,51 +109,86 @@ fn location(io: &PciIo) -> Result<Slot, &'static str> {
         function: f.try_into().map_err(|_| "function overflow")?,
     })
 }
-fn bar(io: &PciIo, index: u8, raw: u32) -> Result<Option<Bar>, &'static str> {
+/// Most descriptor bytes copied out of one GetBarAttributes answer.
+const RESOURCE_LIMIT: usize = 128;
+
+/// Copies the descriptor list at `list` up to and including its End Tag.
+///
+/// # Safety
+/// `list` must be the buffer a successful GetBarAttributes returned. The copy reads one descriptor
+/// header at a time and stops at the End Tag, or at `RESOURCE_LIMIT` when the list has none.
+unsafe fn copy_resources(list: NonNull<u8>) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    loop {
+        // SAFETY: every byte read lies inside the list as its own headers lay it out.
+        let (tag, len) = unsafe {
+            let at = list.as_ptr().add(bytes.len());
+            let tag = *at;
+            let large_len = if tag & 0x80 == 0 {
+                0
+            } else {
+                u16::from_le_bytes([*at.add(1), *at.add(2)])
+            };
+            let len = resource::descriptor_len(tag, large_len).min(RESOURCE_LIMIT - bytes.len());
+            bytes.extend_from_slice(slice::from_raw_parts(at, len));
+            (tag, len)
+        };
+        if resource::is_end_tag(tag) || len == 0 {
+            return bytes;
+        }
+    }
+}
+
+/// One BAR as the firmware describes it. `raw` is the BAR register and `high` the register
+/// after it, which holds the upper address half of a 64-bit BAR.
+fn bar(io: &PciIo, index: u8, raw: u32, high: u32) -> Result<Option<Bar>, String> {
+    let wide = raw & 7 == 4;
+    // A register that holds only type bits has no address: the BAR is absent or unassigned.
+    let assigned = if raw & 1 != 0 {
+        raw & !3 != 0
+    } else {
+        raw & !15 != 0 || (wide && high != 0)
+    };
     let mut buffer = ptr::null_mut();
     let mut supported = 0;
-    // SAFETY: Firmware returns its allocated resource descriptor buffer. We consume
-    // only one complete QWORD descriptor and release the returned pool allocation.
-    let result = unsafe { (io.bar)(io, index, &mut supported, &mut buffer) };
-    if result == Status::UNSUPPORTED && raw == 0 {
-        return Ok(None);
-    }
-    result
-        .to_result()
-        .map_err(|_| "BAR attributes unavailable")?;
-    let p = NonNull::new(buffer).ok_or("null BAR descriptor")?;
-    // SAFETY: successful GetBarAttributes supplies an ACPI resource descriptor;
-    // inspect its 3-byte prefix before reading the specified fixed 46-byte record.
-    let parsed = unsafe {
-        let head = slice::from_raw_parts(p.as_ptr(), 3);
-        if head != [0x8a, 0x2b, 0] {
-            Err("unsupported BAR descriptor")
-        } else {
-            let bytes = slice::from_raw_parts(p.as_ptr(), 46);
-            let base = u64::from_le_bytes(bytes[14..22].try_into().unwrap());
-            let len = u64::from_le_bytes(bytes[38..46].try_into().unwrap());
-            let translation = u64::from_le_bytes(bytes[30..38].try_into().unwrap());
-            if translation != 0 {
-                Err("translated BAR unsupported")
-            } else {
-                Span::from_size(base, len)
-                    .map(|span| {
-                        Some(Bar {
-                            index,
-                            span,
-                            memory: bytes[3] == 0,
-                            prefetchable: raw & 8 != 0,
-                            width64: raw & 7 == 4,
-                            raw_low: raw,
-                        })
-                    })
-                    .ok_or("invalid BAR extent")
+    // SAFETY: both outputs are live; on success the firmware hands over a pool allocation
+    // that holds the descriptor list, released below.
+    let status = unsafe { (io.bar)(io, index, &mut supported, &mut buffer) };
+    let described = if status.is_error() {
+        Err(format!("GetBarAttributes status {:#x}", status.0))
+    } else if let Some(list) = NonNull::new(buffer) {
+        // SAFETY: list is the allocation a successful GetBarAttributes returned.
+        let bytes = unsafe { copy_resources(list) };
+        // SAFETY: the same allocation, released once.
+        unsafe { boot::free_pool(list) }.map_err(|_| "BAR descriptor release failed")?;
+        resource::bar_range(&bytes).map_err(|reason| {
+            let mut dump = String::new();
+            for byte in &bytes {
+                let _ = write!(dump, " {byte:02x}");
             }
-        }
+            format!("{reason}:{dump}")
+        })
+    } else {
+        Ok(None)
     };
-    // SAFETY: buffer is exactly the allocation returned by GetBarAttributes.
-    unsafe { boot::free_pool(p) }.map_err(|_| "BAR descriptor release failed")?;
-    parsed
+    let range = match described {
+        Ok(Some(range)) => range,
+        // Firmware that has nothing to say about a BAR without an address answers in several
+        // ways: an error status, a lone End Tag, a zero-length range. All mean there is no BAR.
+        Ok(None) | Err(_) if !assigned => return Ok(None),
+        Ok(None) => return Err(format!("BAR {index} raw {raw:#010x}: no range described")),
+        Err(reason) => return Err(format!("BAR {index} raw {raw:#010x}: {reason}")),
+    };
+    let span = Span::from_size(range.base, range.len)
+        .ok_or_else(|| format!("BAR {index} raw {raw:#010x}: invalid BAR extent"))?;
+    Ok(Some(Bar {
+        index,
+        span,
+        memory: range.memory,
+        prefetchable: raw & 9 == 8,
+        width64: wide,
+        raw_low: raw,
+    }))
 }
 fn drivers(handle: Handle) -> Result<u32, &'static str> {
     let mut entries = ptr::null();
@@ -312,7 +348,11 @@ fn machine_identity() -> Result<String, &'static str> {
         if !board {
             return Err("SMBIOS board record missing");
         }
-        Ok(format!("smbios-sha256:{:02x?}", digest(&selected)))
+        let mut identity = String::from("smbios-sha256:");
+        for byte in digest(&selected) {
+            let _ = write!(identity, "{byte:02x}");
+        }
+        Ok(identity)
     }
 }
 
@@ -431,28 +471,38 @@ pub fn capture() -> Snapshot {
                     }
                     let (first_bus, last_bus) = bus.ok_or("root bus range missing")?;
                     let tree = root.enumerate().map_err(|_| "root PCI census failed")?;
-                    for a in tree.iter() {
-                        if !s.devices.iter().any(|d| {
-                            d.slot
-                                == Slot {
-                                    segment,
-                                    bus: a.bus,
-                                    device: a.dev,
-                                    function: a.fun,
-                                }
-                        }) {
-                            return Err("PCI function lacks readable PCI_IO resources");
-                        }
-                    }
-                    Ok(Root {
-                        segment,
-                        first_bus,
-                        last_bus,
-                        memory,
-                    })
+                    let unread = tree
+                        .iter()
+                        .map(|a| Slot {
+                            segment,
+                            bus: a.bus,
+                            device: a.dev,
+                            function: a.fun,
+                        })
+                        .filter(|slot| !s.devices.iter().any(|d| d.slot == *slot))
+                        .collect::<Vec<_>>();
+                    Ok((
+                        Root {
+                            segment,
+                            first_bus,
+                            last_bus,
+                            memory,
+                        },
+                        unread,
+                    ))
                 })();
                 match result {
-                    Ok(root) => s.roots.push(root),
+                    Ok((root, unread)) => {
+                        // The root's address ranges stay in the report; the error alone keeps
+                        // a plan from being made while a function under it is unread.
+                        s.roots.push(root);
+                        for slot in unread {
+                            s.errors.push(format!(
+                                "PCI: {} lacks readable PCI_IO resources",
+                                slot_name(slot)
+                            ));
+                        }
+                    }
                     Err(e) => s.errors.push(e.into()),
                 }
             }
@@ -468,36 +518,62 @@ pub fn capture() -> Snapshot {
     s
 }
 
-fn capture_device(
-    h: Handle,
-    gops: &[Handle],
-    framebuffers: &[Span],
-) -> Result<Device, &'static str> {
+fn slot_name(slot: Slot) -> String {
+    format!(
+        "{:04x}:{:02x}:{:02x}.{:x}",
+        slot.segment, slot.bus, slot.device, slot.function
+    )
+}
+
+/// Reads one PCI function. A failure names the function, so a report from a machine nobody
+/// can reach still says which device stopped the census and on what.
+fn capture_device(h: Handle, gops: &[Handle], framebuffers: &[Span]) -> Result<Device, String> {
     let mut io = open::<PciIo>(h)?;
     let io = io.get_mut().ok_or("null PCI_IO")?;
     let slot = location(io)?;
     let id = cfg(io, 0)?;
+    read_device(io, h, slot, id, gops, framebuffers).map_err(|reason| {
+        format!(
+            "{} [{:04x}:{:04x}] {reason}",
+            slot_name(slot),
+            id as u16,
+            id >> 16
+        )
+    })
+}
+
+fn read_device(
+    io: &mut PciIo,
+    h: Handle,
+    slot: Slot,
+    id: u32,
+    gops: &[Handle],
+    framebuffers: &[Span],
+) -> Result<Device, String> {
     let class = cfg(io, 8)? >> 8;
     let header = (cfg(io, 12)? >> 16) as u8 & 0x7f;
     let command = cfg(io, 4)? as u16;
     let mut bars = Vec::new();
+    let count = if header == 1 { 2 } else { 6 };
     let mut index = 0;
-    while index < if header == 1 { 2 } else { 6 } {
+    while index < count {
         let raw = cfg(io, 0x10 + u32::from(index) * 4)?;
-        if let Some(b) = bar(io, index, raw)? {
-            let wide = b.width64;
-            bars.push(b);
-            index += if wide { 2 } else { 1 };
+        // A 64-bit BAR takes two registers whether or not the firmware describes it.
+        let pair = raw & 7 == 4 && index + 1 < count;
+        let high = if pair {
+            cfg(io, 0x14 + u32::from(index) * 4)?
         } else {
-            index += 1;
-        }
+            0
+        };
+        bars.extend(bar(io, index, raw, high)?);
+        index += if pair { 2 } else { 1 };
     }
     let bridge = if header == 1 {
         let buses = cfg(io, 0x18)?;
         let prefetch = cfg(io, 0x24)?;
         let kind = prefetch & 15;
         if kind > 1 || ((prefetch >> 16) & 15) != kind {
-            return Err("unsupported bridge prefetch window type");
+            return Err("unsupported bridge prefetch window type".into());
         }
         let (upper_base, upper_limit) = if kind == 1 {
             (cfg(io, 0x28)?, cfg(io, 0x2c)?)
