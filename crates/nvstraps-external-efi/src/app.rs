@@ -310,13 +310,18 @@ fn run() -> Result<(), String> {
                 halt_failed_restore();
             }
             // The register and both values, for whoever reads last-error.txt.
-            return Err(match error.mismatch {
-                Some(mismatch) => format!(
-                    "{}: {:?} wrote {:#010x} read {:#010x}",
-                    error.reason, mismatch.register, mismatch.wrote, mismatch.read
-                ),
-                None => error.reason.into(),
-            });
+            let mut reason = String::from(error.reason);
+            if let Some(bytes) = error.measured {
+                let _ = write!(reason, ": BAR1 measured {bytes} bytes");
+            }
+            if let Some(mismatch) = error.mismatch {
+                let _ = write!(
+                    reason,
+                    ": {:?} wrote {:#010x} read {:#010x}",
+                    mismatch.register, mismatch.wrote, mismatch.read
+                );
+            }
+            return Err(reason);
         }
     };
     if applied.detached {

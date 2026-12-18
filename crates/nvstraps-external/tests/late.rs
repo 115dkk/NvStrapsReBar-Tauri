@@ -621,7 +621,8 @@ fn a_strap_register_that_does_not_take_the_size_stops_and_names_itself() {
     m.strap_keeps = 0x0000_c000 | 0x0070_0000;
     let p = plan(&m.source);
     let error = apply(&mut m, &p).unwrap_err();
-    assert_eq!(error.reason, "strap register did not take the BAR1 size");
+    assert_eq!(error.reason, "hardware aperture readback mismatch");
+    assert_eq!(error.measured, Some(256 << 20));
     assert!(!error.rollback_failed);
     let mismatch = error.mismatch.unwrap();
     assert!(matches!(

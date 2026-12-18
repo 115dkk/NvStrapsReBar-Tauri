@@ -101,8 +101,11 @@ pub struct Mismatch {
 pub struct Failure {
     pub reason: &'static str,
     pub rollback_failed: bool,
-    /// Set when `reason` is a write that the register did not hold.
+    /// A write the register did not hold: the one `reason` is about, or a strap write that
+    /// preceded a wrong BAR1 size.
     pub mismatch: Option<Mismatch>,
+    /// The BAR1 size measured, when it was not the planned one.
+    pub measured: Option<u64>,
 }
 
 fn fail(reason: &'static str) -> Failure {
@@ -110,6 +113,7 @@ fn fail(reason: &'static str) -> Failure {
         reason,
         rollback_failed: false,
         mismatch: None,
+        measured: None,
     }
 }
 
@@ -117,12 +121,14 @@ fn fail(reason: &'static str) -> Failure {
 struct Stop {
     reason: &'static str,
     mismatch: Option<Mismatch>,
+    measured: Option<u64>,
 }
 impl From<&'static str> for Stop {
     fn from(reason: &'static str) -> Self {
         Self {
             reason,
             mismatch: None,
+            measured: None,
         }
     }
 }
@@ -227,6 +233,7 @@ fn apply_unbound(
             reason: stop.reason,
             rollback_failed: restore(machine, &saved, plan.destination, reserved).is_err(),
             mismatch: stop.mismatch,
+            measured: stop.measured,
         }),
     }
 }
@@ -264,16 +271,24 @@ fn transact(machine: &mut impl Machine, plan: &Plan, saved: &mut Saved) -> Resul
     let selector = plan.size.trailing_zeros() as u8 - 26;
     let change = nvstraps_core::straps::plan_bar1_straps(straps[0], straps[1], selector)
         .map_err(|_| "invalid strap size")?;
+    // What a strap register reads back as is the hardware's business, the override bit
+    // above all. The measurement below decides whether the size took effect; a register
+    // that read back another size field is kept for the error if it did not.
+    let mut unheld = None;
     if let Some(s) = change.set0 {
-        write_strap(machine, Register::Strap0, s)?;
+        unheld = unheld.or(write_strap(machine, Register::Strap0, s)?);
     }
     if let Some(s) = change.set1 {
-        write_strap(machine, Register::Strap1, s)?;
+        unheld = unheld.or(write_strap(machine, Register::Strap1, s)?);
     }
     write_checked(machine, Register::Command, saved.command & !6)?;
     let size = machine.aperture()?;
     if size != plan.size {
-        return Err("hardware aperture readback mismatch".into());
+        return Err(Stop {
+            reason: "hardware aperture readback mismatch",
+            mismatch: unheld,
+            measured: Some(size),
+        });
     }
     write_checked(
         machine,
@@ -386,31 +401,27 @@ fn write_checked(m: &mut impl Machine, r: Register, value: u32) -> Result<(), St
                 wrote: value,
                 read,
             }),
+            measured: None,
         });
     }
     Ok(())
 }
 
-/// Writes a strap register and checks the BAR1 size field only. What the other bits read
-/// back as, the override bit among them, is the hardware's business; that the size took
-/// effect is what measuring BAR1 afterwards establishes.
+/// Writes a strap register. Returns the write when the BAR1 size field did not read back
+/// as written, which by itself stops nothing.
 fn write_strap(
     m: &mut impl Machine,
     r: Register,
     strap: nvstraps_core::straps::StrapWrite,
-) -> Result<(), Stop> {
+) -> Result<Option<Mismatch>, Stop> {
     m.write(r, strap.register_value)?;
     let read = m.read(r)?;
     let field = !strap.resume_mask;
-    if read == u32::MAX || read & field != strap.register_value & field {
-        return Err(Stop {
-            reason: "strap register did not take the BAR1 size",
-            mismatch: Some(Mismatch {
-                register: r,
-                wrote: strap.register_value,
-                read,
-            }),
-        });
-    }
-    Ok(())
+    Ok(
+        (read & field != strap.register_value & field).then_some(Mismatch {
+            register: r,
+            wrote: strap.register_value,
+            read,
+        }),
+    )
 }
