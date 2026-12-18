@@ -68,9 +68,10 @@ them. No other `Boot####` variable is written or reordered.
   TPM-protected drive would ask for its recovery key. When protection is on, the restart dialog says
   so and the app pauses protection for that one restart (`Win32_EncryptableVolume.DisableKeyProtectors`,
   `DisableCount = 1`); Windows turns it back on by itself.
-- **A GPU that shows the picture, or that a firmware driver uses.** Its BAR1 cannot be moved while
-  the GOP framebuffer lives in it. The page says so under that GPU and suggests connecting the
-  monitor to the motherboard and letting the BIOS use the built-in graphics first.
+- **A GPU that shows the firmware screen.** The app still refuses it. Connect the monitor to the
+  motherboard and set the BIOS to use the built-in graphics first. If the GPU shows no screen, the
+  loader detaches any firmware drivers and checks the machine again before writing any registers.
+  If it undoes the change, it asks the firmware to reconnect the drivers.
 - **No room.** See "Where the larger BAR goes" below. The loader does not move other devices,
   rewrite ACPI or restart PCI enumeration.
 
@@ -98,10 +99,8 @@ The loader writes the bridge nearest the root first and in an order that never m
 forward less than before, checks every register by reading it back, and on any failure, or when the
 successor returns, puts BAR1 and then every bridge register back.
 
-Firmware leaves memory decoding off on a GPU that no firmware driver uses, which is the only kind
-of GPU the plan accepts. The diagnostic changes nothing, so it cannot read that GPU's strap
-registers through BAR0. The loader reads them at the point where it has turned BAR0 decoding on to
-program them, refuses when nothing answers there, and leaves decoding as the firmware had it.
+Memory decoding may be off at startup or after a driver detaches. The loader turns on BAR0 decoding
+before it reads the straps, stops if nothing answers and restores the previous decoding setting.
 
 Not known yet: whether a physical host bridge forwards every address its `_CRS` declares, and
 whether Windows keeps the extended bridge range as it finds it. Both need a board.
@@ -200,12 +199,13 @@ layout covers the injection.
   diagnostic enumerates QEMU's PCI and root resources and writes its report (the machine has a
   device whose BARs follow a 64-bit BAR, and a root port with a 64-bit prefetchable range); a
   debug-only GPU model, invented behind that real root port on the real census, feeds the real host
-  planner and packager; the loader runs the shared transaction against that model, extends the
-  root port's range in its real registers, measures 8 GiB from the strap fields and starts a
-  successor with real `LoadImage`/`StartImage`; return from the successor exercises restoration,
-  and the root port's registers must read as they did before; production rejects synthetic plans; a changed
-  successor is refused before any write; a permanent write/restore failure halts before firmware
-  fallback. The original OVMF hash stays unchanged, and only logs and reports are uploaded.
+  planner and packager. The loader detaches a real EHCI driver on behalf of the model GPU, extends
+  the root port's range in its real registers, measures 8 GiB from the strap fields and starts a
+  successor with real `LoadImage`/`StartImage`. When the successor returns, the root port's registers
+  must read as they did before and the driver must be connected again. The production loader rejects
+  synthetic plans. The test also checks that a changed successor stops the loader before any write
+  and that a failed restore halts it before firmware fallback. The original OVMF hash stays unchanged,
+  and only logs and reports are uploaded.
 - The real-app journeys (`tests/real-app/external-boot.spec.ts`, see
   [REAL_APP_E2E.md](REAL_APP_E2E.md)) press the page's buttons in the real Tauri application through
   both modes, with the EFI system partition and the USB drive as folders and the boot variables in

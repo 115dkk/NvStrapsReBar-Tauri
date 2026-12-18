@@ -846,7 +846,6 @@ export const messages = {
         "ui.externalReportIncompleteTitle": { en: "The check could not read all devices", ko: "진단에서 일부 장치를 읽지 못했습니다" },
         "ui.externalNotPhysicalTitle": { en: "These results are not from this PC", ko: "이 PC에서 얻은 진단 결과가 아닙니다" },
         "ui.externalRefusalConsole": { en: "This GPU is displaying the screen, so its BAR cannot be resized. Connect the monitor to the motherboard, set the BIOS to use integrated graphics first, then check again.", ko: "이 GPU가 화면을 출력하고 있어 BAR 크기를 바꿀 수 없습니다. 모니터를 메인보드에 연결하고 BIOS에서 내장 그래픽을 먼저 쓰도록 설정한 뒤 다시 진단하세요." },
-        "ui.externalRefusalDriver": { en: "A firmware driver is using this GPU, so its BAR cannot be resized.", ko: "펌웨어 드라이버가 이 GPU를 사용하고 있어 BAR 크기를 바꿀 수 없습니다." },
         "ui.externalRefusalAddressSpace": { en: "The BIOS left no address space for a larger BAR. Turn on Above 4G Decoding in BIOS setup, then check again.", ko: "BIOS가 확보한 주소 공간에는 더 큰 BAR를 배치할 수 없습니다. BIOS 설정에서 Above 4G Decoding을 켜고 다시 진단하세요." },
         "ui.externalRefusalIncomplete": { en: "Some devices could not be read, so the app cannot prepare a BAR change.", ko: "일부 장치를 읽지 못해 BAR 크기 변경을 준비할 수 없습니다." },
         "ui.externalRefusalGpu": { en: "Only NVIDIA Turing GPUs (RTX 20 and GTX 16 series) are supported.", ko: "NVIDIA Turing GPU(RTX 20 및 GTX 16 시리즈)만 지원합니다." },

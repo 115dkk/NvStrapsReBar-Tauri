@@ -322,17 +322,32 @@ fn bridge_registers_round_trip_and_never_forward_less_while_changing() {
     }
 }
 #[test]
-fn active_console_incomplete_and_unknown_reports_never_authorize_writes() {
-    for mutate in [0, 1, 2, 3] {
+fn a_console_gpu_is_refused_with_or_without_a_firmware_driver() {
+    for count in [0, 1] {
         let mut s = snapshot();
-        match mutate {
-            0 => s.devices[0].console = true,
-            1 => s.devices[0].driver_count = 1,
-            2 => s.errors.push("read failed".into()),
-            _ => s.devices[0].vendor = 0x1002,
-        }
-        assert!(make_plan(&s, slot(1, 0), 8 << 30, handoff(), &[]).is_err());
+        s.devices[0].console = true;
+        s.devices[0].driver_count = count;
+        assert_eq!(
+            make_plan(&s, slot(1, 0), 8 << 30, handoff(), &[]),
+            Err(PlanError::ConsoleInUse)
+        );
     }
+}
+
+#[test]
+fn incomplete_and_unknown_reports_never_authorize_writes() {
+    let mut s = snapshot();
+    s.errors.push("read failed".into());
+    assert_eq!(
+        make_plan(&s, slot(1, 0), 8 << 30, handoff(), &[]),
+        Err(PlanError::IncompleteReport)
+    );
+    let mut s = snapshot();
+    s.devices[0].vendor = 0x1002;
+    assert_eq!(
+        make_plan(&s, slot(1, 0), 8 << 30, handoff(), &[]),
+        Err(PlanError::UnsupportedGpu)
+    );
 }
 
 #[test]
@@ -358,8 +373,13 @@ fn stale_identity_and_forged_destination_are_rejected() {
     assert_eq!(validate_plan(&p, &changed), Err(PlanError::StaleSnapshot));
 }
 
+type OnDetach = fn(&mut Fake) -> Result<(), &'static str>;
+
 struct Fake {
     source: Snapshot,
+    on_detach: OnDetach,
+    detaches: usize,
+    attaches: usize,
     regs: [u32; 5],
     bridges: BTreeMap<Slot, BridgeWindow>,
     bridge_writes: Vec<Slot>,
@@ -393,6 +413,9 @@ impl Fake {
             bridge_writes: Vec::new(),
             watch: None,
             dead_bar0: false,
+            on_detach: |_| Ok(()),
+            detaches: 0,
+            attaches: 0,
             source,
             reserved: false,
             writes: 0,
@@ -414,8 +437,21 @@ impl Machine for Fake {
     fn snapshot(&mut self) -> Result<Snapshot, &'static str> {
         Ok(self.source.clone())
     }
+    fn detach(&mut self) -> Result<(), &'static str> {
+        assert_eq!(self.writes, 0);
+        assert!(!self.reserved);
+        self.detaches += 1;
+        self.source.devices[0].driver_count = 0;
+        (self.on_detach)(self)
+    }
+    fn attach(&mut self) {
+        assert!(!self.reserved, "restore and release must precede attach");
+        self.attaches += 1;
+        self.source.devices[0].driver_count = 1;
+    }
     fn reserve(&mut self, _: Span) -> Result<(), &'static str> {
         assert!(!self.reserved);
+        assert_eq!(self.source.devices[0].driver_count, 0);
         self.reserved = true;
         Ok(())
     }
@@ -475,11 +511,95 @@ impl Machine for Fake {
     }
 }
 #[test]
+fn a_firmware_driver_can_stop_with_or_without_switching_decoding_off() {
+    for decoding_off in [false, true] {
+        let mut m = Fake::new();
+        m.source.devices[0].driver_count = 1;
+        if decoding_off {
+            m.on_detach = |m| {
+                m.regs[0] = 0;
+                m.source.devices[0].command = 0;
+                m.source.devices[0].straps = None;
+                Ok(())
+            };
+        }
+        let p = plan(&m.source);
+        let applied = apply(&mut m, &p).unwrap();
+        assert!(applied.detached);
+        assert_eq!((m.detaches, m.attaches), (1, 0));
+        assert_eq!(applied.saved.command, if decoding_off { 0 } else { 6 });
+        assert_eq!(applied.saved.straps, Some([0x80008000, 0x80000000]));
+        assert_eq!(applied.measured_bytes, 8 << 30);
+    }
+}
+
+#[test]
+fn a_driver_that_refuses_to_stop_is_not_reconnected() {
+    let mut m = Fake::new();
+    m.source.devices[0].driver_count = 1;
+    m.on_detach = |m| {
+        m.source.devices[0].driver_count = 1;
+        Err("firmware driver refused to detach")
+    };
+    let p = plan(&m.source);
+    let error = apply(&mut m, &p).unwrap_err();
+    assert_eq!(error.reason, "firmware driver refused to detach");
+    assert!(!error.rollback_failed);
+    assert_eq!((m.detaches, m.attaches, m.writes), (1, 0, 0));
+    assert!(!m.reserved);
+}
+
+#[test]
+fn a_machine_that_changes_during_detach_gets_its_driver_back_without_a_write() {
+    let changes: [OnDetach; 5] = [
+        |m| {
+            m.source.devices[0].bars[1].span = span(0x200000000, 0x210000000);
+            Ok(())
+        },
+        |m| {
+            m.source.devices[0].driver_count = 1;
+            Ok(())
+        },
+        |m| {
+            m.source.devices[0].console = true;
+            Ok(())
+        },
+        |m| {
+            m.source.devices[1].command = 0;
+            Ok(())
+        },
+        |m| {
+            m.source.available_mmio.clear();
+            Ok(())
+        },
+    ];
+    for change in changes {
+        let mut m = Fake::new();
+        m.source.devices[0].driver_count = 1;
+        m.on_detach = change;
+        let p = plan(&m.source);
+        let error = apply(&mut m, &p).unwrap_err();
+        assert!(
+            error
+                .reason
+                .starts_with("the machine differs from the diagnostic: "),
+            "{}",
+            error.reason
+        );
+        assert!(!error.rollback_failed);
+        assert_eq!((m.detaches, m.attaches, m.writes), (1, 1, 0));
+        assert!(!m.reserved);
+    }
+}
+
+#[test]
 fn actual_transaction_relocates_and_measures_eight_gib_then_restores() {
     let mut m = Fake::new();
     let old = m.regs;
     let p = plan(&m.source);
     let applied = apply(&mut m, &p).unwrap();
+    assert!(!applied.detached);
+    assert_eq!((m.detaches, m.attaches), (0, 0));
     assert_eq!(applied.measured_bytes, 8 << 30);
     assert_eq!(m.regs[2], 2);
     assert_eq!(m.regs[4] & 0x700000, 0x500000);
@@ -496,8 +616,9 @@ fn actual_transaction_relocates_and_measures_eight_gib_then_restores() {
     assert!(!m.reserved);
 }
 #[test]
-fn a_transaction_that_extends_a_bridge_puts_every_register_back() {
-    let s = tight();
+fn a_transaction_that_extends_a_bridge_puts_every_register_back_before_reconnecting() {
+    let mut s = tight();
+    s.devices[0].driver_count = 1;
     let p = make_plan(&s, slot(1, 0), 8 << 30, handoff(), &DECODED).unwrap();
     let mut m = Fake::with(s.clone());
     // The devices behind the bridge sit in its original range the whole time.
@@ -528,6 +649,7 @@ fn a_transaction_that_extends_a_bridge_puts_every_register_back() {
         let error = apply(&mut m, &p).unwrap_err();
         assert!(!error.rollback_failed, "write {fail}");
         assert_eq!((m.regs, &m.bridges), (regs, &bridges), "write {fail}");
+        assert_eq!((m.detaches, m.attaches), (1, 1), "write {fail}");
         assert!(!m.reserved);
     }
 
@@ -539,6 +661,7 @@ fn a_transaction_that_extends_a_bridge_puts_every_register_back() {
         "live bridge registers differ from diagnostic"
     );
     assert_eq!(m.writes, 0);
+    assert_eq!((m.detaches, m.attaches), (1, 1));
     assert!(!m.reserved);
 }
 #[test]
@@ -601,12 +724,14 @@ fn every_single_write_failure_restores_and_releases() {
     }
 }
 #[test]
-fn failed_rollback_retains_destination_reservation() {
+fn failed_rollback_retains_destination_reservation_and_leaves_the_driver_detached() {
     let mut m = Fake::new();
+    m.source.devices[0].driver_count = 1;
     m.fail_restore = true;
     let p = plan(&m.source);
     assert!(apply(&mut m, &p).unwrap_err().rollback_failed);
     assert!(m.reserved);
+    assert_eq!((m.detaches, m.attaches), (1, 0));
 }
 #[test]
 fn stale_snapshot_performs_no_write_or_reservation() {

@@ -2752,9 +2752,6 @@ msgstr "These results are not from this PC"
 msgid "ui.externalRefusalConsole"
 msgstr "This GPU is displaying the screen, so its BAR cannot be resized. Connect the monitor to the motherboard, set the BIOS to use integrated graphics first, then check again."
 
-msgid "ui.externalRefusalDriver"
-msgstr "A firmware driver is using this GPU, so its BAR cannot be resized."
-
 msgid "ui.externalRefusalAddressSpace"
 msgstr "The BIOS left no address space for a larger BAR. Turn on Above 4G Decoding in BIOS setup, then check again."
 

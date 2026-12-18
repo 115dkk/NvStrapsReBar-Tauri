@@ -51,6 +51,10 @@ pub fn bridge_range(window: BridgeWindow) -> Option<Span> {
 
 pub trait Machine {
     fn snapshot(&mut self) -> Result<Snapshot, &'static str>;
+    /// Detach all firmware drivers from the target. Succeeds only if none remains.
+    fn detach(&mut self) -> Result<(), &'static str>;
+    /// Ask firmware to reconnect the target's drivers after restoration, best effort.
+    fn attach(&mut self);
     fn reserve(&mut self, span: Span) -> Result<(), &'static str>;
     fn release(&mut self, span: Span) -> Result<(), &'static str>;
     fn read(&mut self, register: Register) -> Result<u32, &'static str>;
@@ -83,6 +87,8 @@ pub struct Applied {
     /// What `Machine::reserve` was given, and what `restore` releases.
     pub reserved: Span,
     pub measured_bytes: u64,
+    /// Reconnect the target's firmware drivers only after a successful restore.
+    pub detached: bool,
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Failure {
@@ -90,13 +96,55 @@ pub struct Failure {
     pub rollback_failed: bool,
 }
 
-pub fn apply(machine: &mut impl Machine, plan: &Plan) -> Result<Applied, Failure> {
-    let fail = |reason| Failure {
+fn fail(reason: &'static str) -> Failure {
+    Failure {
         reason,
         rollback_failed: false,
-    };
+    }
+}
+
+pub fn apply(machine: &mut impl Machine, plan: &Plan) -> Result<Applied, Failure> {
     let current = machine.snapshot().map_err(fail)?;
     validate_plan(plan, &current).map_err(|_| fail("stale or invalid deployment plan"))?;
+    let target = current
+        .devices
+        .iter()
+        .position(|d| d.slot == plan.target)
+        .ok_or_else(|| fail("target disappeared"))?;
+    let detached = current.devices[target].driver_count != 0;
+    if detached {
+        machine.detach().map_err(fail)?;
+    }
+    let result = apply_unbound(machine, plan, current, target, detached);
+    if detached && result.as_ref().is_err_and(|error| !error.rollback_failed) {
+        machine.attach();
+    }
+    result
+}
+
+fn apply_unbound(
+    machine: &mut impl Machine,
+    plan: &Plan,
+    mut current: Snapshot,
+    target: usize,
+    detached: bool,
+) -> Result<Applied, Failure> {
+    if detached {
+        let after = machine.snapshot().map_err(fail)?;
+        let gpu = after.devices.get(target).ok_or_else(|| {
+            fail("the machine differs from the diagnostic: the list of PCI devices")
+        })?;
+        // Stop may switch decoding off, which also makes the straps unreadable. Nothing
+        // else may change, including the target's slot and its non-console status.
+        let expected = &mut current.devices[target];
+        expected.driver_count = 0;
+        expected.command = gpu.command;
+        expected.straps = gpu.straps;
+        if let Some(difference) = current.difference(&after, plan.target) {
+            return Err(fail(difference));
+        }
+        current = after;
+    }
     let mut bridges = Vec::new();
     for bridge in &plan.bridges {
         let window = read_window(machine, bridge.slot).map_err(fail)?;
@@ -120,11 +168,7 @@ pub fn apply(machine: &mut impl Machine, plan: &Plan) -> Result<Applied, Failure
         straps: None,
         bridges,
     };
-    let gpu = current
-        .devices
-        .iter()
-        .find(|d| d.slot == plan.target)
-        .ok_or_else(|| fail("target disappeared"))?;
+    let gpu = &current.devices[target];
     let bar = gpu
         .bars
         .iter()
@@ -153,6 +197,7 @@ pub fn apply(machine: &mut impl Machine, plan: &Plan) -> Result<Applied, Failure
             destination: plan.destination,
             reserved,
             measured_bytes,
+            detached,
         }),
         Err(reason) => Err(Failure {
             reason,

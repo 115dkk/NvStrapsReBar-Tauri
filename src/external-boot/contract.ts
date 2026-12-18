@@ -2,7 +2,7 @@ export type PciSlot = { segment: number; bus: number; device: number; function: 
 export type ExternalMedium = { kind: "usb"; root: string } | { kind: "esp" };
 export type ExternalStage = "diagnostic" | "loader";
 export type PlanErrorCode =
-        | "invalidReport" | "incompleteReport" | "noTarget" | "unsupportedGpu" | "activeDriver" | "consoleInUse"
+        | "invalidReport" | "incompleteReport" | "noTarget" | "unsupportedGpu" | "consoleInUse"
         | "invalidBar" | "invalidSize" | "noRoot" | "ambiguousTopology" | "noAddressSpace" | "invalidHandoff"
         | "staleSnapshot" | "invalidPlan";
 export type ExternalReceipt = { target: string | null; sizeBytes: number | null; bar1Base: string; measuredBytes: number };

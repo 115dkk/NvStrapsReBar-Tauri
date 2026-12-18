@@ -156,7 +156,7 @@ pub fn package(
         (plan_path.as_str(), plan_bytes),
     ];
     let manifest = persist_package(output, &files)?;
-    let receipt = serde_json::json!({"schema":SCHEMA,"environment":plan.source.environment,"sourceSha256":plan.source_sha256,"handoff":plan.handoff,"files":manifest,"installState":"prepared","scope":"cold boot; free firmware MMIO in the root's ranges; unbound non-console Turing GPU"});
+    let receipt = serde_json::json!({"schema":SCHEMA,"environment":plan.source.environment,"sourceSha256":plan.source_sha256,"handoff":plan.handoff,"files":manifest,"installState":"prepared","scope":"cold boot; free firmware MMIO in the root's ranges; non-console Turing GPU"});
     write_immutable(
         &output.join("manifest.json"),
         &serde_json::to_vec_pretty(&receipt).map_err(|e| e.to_string())?,

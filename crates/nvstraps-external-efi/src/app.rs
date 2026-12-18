@@ -252,6 +252,20 @@ fn print_bridges(machine: &mut impl Machine, plan: &Plan, moment: &str) {
     }
 }
 
+fn undo(machine: &mut impl Machine, applied: &execute::Applied) -> Result<(), &'static str> {
+    execute::restore(
+        machine,
+        &applied.saved,
+        applied.destination,
+        applied.reserved,
+    )?;
+    if applied.detached {
+        machine.attach();
+        uefi::println!("EXTERNAL-LOADER: firmware drivers attached again");
+    }
+    Ok(())
+}
+
 fn run() -> Result<(), &'static str> {
     let bytes = read_file(own_device()?, PLAN, MAX_REPORT_BYTES)?;
     let plan: Plan = serde_json::from_slice(&bytes).map_err(|_| "invalid plan JSON")?;
@@ -270,7 +284,11 @@ fn run() -> Result<(), &'static str> {
         model
     };
     let current = machine.snapshot()?;
-    validate_plan(&plan, &current).map_err(|_| "fresh diagnostic does not match plan")?;
+    validate_plan(&plan, &current).map_err(|_| {
+        plan.source
+            .difference(&current, plan.target)
+            .unwrap_or("the machine differs from the diagnostic: the plan no longer fits it")
+    })?;
     let next = prepare_handoff(&plan.handoff)?;
     uefi::println!(
         "EXTERNAL-LOADER: successor authenticated; target={:?} environment={:?}",
@@ -294,6 +312,14 @@ fn run() -> Result<(), &'static str> {
             return Err(error.reason);
         }
     };
+    if applied.detached {
+        let before = current
+            .devices
+            .iter()
+            .find(|device| device.slot == plan.target)
+            .map_or(0, |device| device.driver_count);
+        uefi::println!("EXTERNAL-LOADER: firmware drivers on the target: {before} before, 0 after");
+    }
     clear_last_error();
     uefi::println!(
         "EXTERNAL-LOADER: aperture readback={} base={:#x}",
@@ -330,12 +356,7 @@ fn run() -> Result<(), &'static str> {
         receipt_hash[0], receipt_hash[1], receipt_hash[2], receipt_hash[3]
     );
     if let Err(error) = save_new(&name, receipt.as_bytes()) {
-        let rollback = execute::restore(
-            &mut machine,
-            &applied.saved,
-            applied.destination,
-            applied.reserved,
-        );
+        let rollback = undo(&mut machine, &applied);
         let _ = boot::unload_image(next);
         uefi::println!("EXTERNAL-LOADER: receipt failure; rollback={rollback:?}");
         if rollback.is_err() {
@@ -346,12 +367,7 @@ fn run() -> Result<(), &'static str> {
     let result = boot::start_image(next);
     // A successor normally never returns. Returning to firmware must undo our
     // change before exposing the pre-existing PCI_IO resource descriptions again.
-    let rollback = execute::restore(
-        &mut machine,
-        &applied.saved,
-        applied.destination,
-        applied.reserved,
-    );
+    let rollback = undo(&mut machine, &applied);
     let _ = boot::unload_image(next);
     uefi::println!("EXTERNAL-LOADER: successor returned={result:?}; restored={rollback:?}");
     #[cfg(feature = "qemu-model")]

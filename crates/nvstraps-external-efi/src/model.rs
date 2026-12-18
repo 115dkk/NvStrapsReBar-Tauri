@@ -1,26 +1,23 @@
 //! A synthetic Turing GPU on a real machine. Debug-only; run from disk on a real OVMF.
 //!
-//! Everything but the GPU is what the production diagnostic reads: the roots, the devices,
-//! the bridges and the firmware's free MMIO. The GPU is invented behind a real bridge, so a
-//! plan made for it changes that bridge's registers on real firmware.
+//! The GPU is invented behind a real bridge, so a plan made for it changes that bridge's
+//! registers on real firmware. An EHCI controller stands in for the GPU's driver binding.
 use alloc::vec;
 use nvstraps_external::{
     execute::{BridgeRegister, Machine, Register},
     *,
 };
 
-use crate::native::Bridges;
+use crate::native::{Bridges, NativeMachine};
 
-pub struct Model {
-    pub source: Snapshot,
-    regs: [u32; 5],
-    bridges: Bridges,
-    reserved: bool,
-    pub fail_writes: bool,
-    writes: usize,
+struct Census {
+    source: Snapshot,
+    stand_in: Slot,
+    port: Slot,
+    bar1: u64,
 }
-impl Model {
-    pub fn new() -> Result<Self, &'static str> {
+impl Census {
+    fn read() -> Result<Self, &'static str> {
         const BAR1: u64 = 256 << 20;
         let mut source = crate::native::capture();
         source.environment = Environment::QemuModel;
@@ -42,7 +39,12 @@ impl Model {
         if ports.next().is_some() {
             return Err("model needs exactly one such bridge");
         }
-        drop(ports);
+        let index = source
+            .devices
+            .iter()
+            .position(|device| device.slot.bus == 0 && device.class == 0x0c0320)
+            .ok_or("model needs an EHCI controller on the root bus")?;
+        let stand_in = source.devices.remove(index);
         let bar1 = Span::from_size(range.start, BAR1)
             .filter(|span| range.contains(*span) && range.start.is_multiple_of(BAR1))
             .ok_or("model bridge range cannot hold BAR1")?;
@@ -64,7 +66,7 @@ impl Model {
             product: 0x1e84,
             subsystem: 0x1234,
             class: 0x030000,
-            // As firmware leaves a GPU no driver uses: decoding off, so no straps were read.
+            // Keep the synthetic GPU's decoding off until the transaction reads its straps.
             command: 0,
             bars: vec![
                 Bar {
@@ -88,21 +90,41 @@ impl Model {
                 },
             ],
             bridge: None,
-            driver_count: 0,
-            console: false,
+            driver_count: stand_in.driver_count,
+            console: stand_in.console,
             straps: None,
         });
         source.devices.sort_by_key(|device| device.slot);
         Ok(Self {
+            source,
+            stand_in: stand_in.slot,
+            port,
+            bar1: bar1.start,
+        })
+    }
+}
+
+pub struct Model {
+    pub source: Snapshot,
+    regs: [u32; 5],
+    hardware: NativeMachine,
+    reserved: bool,
+    pub fail_writes: bool,
+    writes: usize,
+}
+impl Model {
+    pub fn new() -> Result<Self, &'static str> {
+        let census = Census::read()?;
+        Ok(Self {
             regs: [
                 0,
-                bar1.start as u32 | 12,
-                (bar1.start >> 32) as u32,
+                census.bar1 as u32 | 12,
+                (census.bar1 >> 32) as u32,
                 0x80008000,
                 0x80000000,
             ],
-            bridges: Bridges::open([port])?,
-            source,
+            hardware: NativeMachine::open(census.stand_in, Bridges::open([census.port])?)?,
+            source: census.source,
             reserved: false,
             fail_writes: false,
             writes: 0,
@@ -120,7 +142,16 @@ fn index(r: Register) -> usize {
 }
 impl Machine for Model {
     fn snapshot(&mut self) -> Result<Snapshot, &'static str> {
-        Ok(self.source.clone())
+        Ok(Census::read()?.source)
+    }
+    fn detach(&mut self) -> Result<(), &'static str> {
+        self.hardware.detach()
+    }
+    fn attach(&mut self) {
+        self.hardware.attach();
+        if let Ok(count) = self.hardware.driver_count() {
+            uefi::println!("EXTERNAL-MODEL: firmware drivers after attach: {count}");
+        }
     }
     fn reserve(&mut self, _: Span) -> Result<(), &'static str> {
         if self.reserved {
@@ -156,7 +187,7 @@ impl Machine for Model {
     }
     // The bridge is real, and so are these reads and writes.
     fn bridge_read(&mut self, bridge: Slot, r: BridgeRegister) -> Result<u32, &'static str> {
-        self.bridges.read(bridge, r)
+        self.hardware.bridge_read(bridge, r)
     }
     fn bridge_write(
         &mut self,
@@ -164,6 +195,6 @@ impl Machine for Model {
         r: BridgeRegister,
         value: u32,
     ) -> Result<(), &'static str> {
-        self.bridges.write(bridge, r, value)
+        self.hardware.bridge_write(bridge, r, value)
     }
 }
