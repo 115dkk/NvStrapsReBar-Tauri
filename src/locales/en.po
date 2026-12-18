@@ -2550,6 +2550,10 @@ msgstr "Windows Boot Manager not found"
 msgid "ui.externalBlockedEspLead"
 msgstr "The app could not find the EFI system partition containing Windows Boot Manager."
 
+#, python-brace-format
+msgid "ui.externalBlockedEspUnreadable"
+msgstr "The app could not read these boot entries: {entries}"
+
 msgid "ui.externalSecureBootBitLockerTitle"
 msgstr "Have the BitLocker recovery key ready"
 

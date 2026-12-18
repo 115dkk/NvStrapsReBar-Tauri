@@ -30,6 +30,8 @@ pub struct BootState {
     /// The BootOrder entries this program can read. One it cannot read keeps its place in
     /// `order` and has no entry here, so it is never rewritten, moved or deleted.
     pub entries: Vec<BootEntry>,
+    /// The BootOrder entries left out of `entries`, each with the reason it could not be read.
+    pub unreadable: Vec<(u16, String)>,
     /// Boot#### numbers known to hold a variable that is neither in `order` nor in `entries`.
     pub taken: Vec<u16>,
 }
@@ -234,6 +236,7 @@ mod tests {
                     option: option("Foreign last", "\\EFI\\Other\\last.efi"),
                 },
             ],
+            unreadable: Vec::new(),
             taken: Vec::new(),
         }
     }

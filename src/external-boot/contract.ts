@@ -44,7 +44,7 @@ export type ExternalBootStatus = {
         secureBoot: boolean | null;
         signing: ExternalSigning;
         bitLocker: "off" | "on" | "unknown";
-        esp: { found: true; successorSha256: string } | { found: false; reason: "noWindowsBootManager" | "volumeNotFound" | "unreadable" | "notElevated" };
+        esp: { found: true; successorSha256: string } | { found: false; reason: "noWindowsBootManager" | "volumeNotFound" | "unreadable" | "notElevated"; /** BootOrder entries the app could not read, each as "Boot0005: reason". */ unreadableEntries?: string[] };
         /** Null when nothing of ours is on the ESP. */
         install: ExternalInstallState | null;
         usbDrives: ExternalUsbDrive[];

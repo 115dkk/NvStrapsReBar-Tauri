@@ -178,6 +178,10 @@ pub(crate) struct ExternalEspState {
     pub successor_sha256: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<ExternalEspReason>,
+    /// BootOrder entries the app could not read, as "Boot0005: reason", when no Windows Boot
+    /// Manager was found among the ones it could.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unreadable_entries: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
@@ -542,9 +546,17 @@ fn resolve_usb_volume(
 
 fn resolve_esp_root(platform: &impl ExternalPlatform, boot: &BootState) -> BackendResult<PathBuf> {
     let windows = windows_boot_manager(boot).ok_or_else(|| {
+        let unreadable = unreadable_entries(boot);
         external_error(
             EXTERNAL_NO_ESP,
-            "Windows Boot Manager is unavailable in BootOrder",
+            if unreadable.is_empty() {
+                "Windows Boot Manager is unavailable in BootOrder".to_owned()
+            } else {
+                format!(
+                    "Windows Boot Manager is unavailable in BootOrder; unreadable entries: {}",
+                    unreadable.join("; ")
+                )
+            },
         )
     })?;
     let partition_guid = hard_drive_node(&windows.option.device_path)
@@ -588,7 +600,9 @@ fn inspect_esp(
         return Ok((esp_missing(ExternalEspReason::Unreadable), None));
     };
     let Some(windows) = windows_boot_manager(boot) else {
-        return Ok((esp_missing(ExternalEspReason::NoWindowsBootManager), None));
+        let mut esp = esp_missing(ExternalEspReason::NoWindowsBootManager);
+        esp.unreadable_entries = unreadable_entries(boot);
+        return Ok((esp, None));
     };
     let Some(partition_guid) =
         hard_drive_node(&windows.option.device_path).and_then(|drive| drive.partition_guid())
@@ -615,6 +629,7 @@ fn inspect_esp(
             found: true,
             successor_sha256: Some(hex(&hash)),
             reason: None,
+            unreadable_entries: Vec::new(),
         },
     );
     let has_owned_entry = owned_entry(boot, EntryKind::Diagnostic).is_some()
@@ -713,6 +728,7 @@ fn read_boot_state(platform: &impl ExternalPlatform) -> BackendResult<BootState>
         None => Vec::new(),
     };
     let mut entries = Vec::new();
+    let mut unreadable = Vec::new();
     for number in &order {
         let name = boot_variable_name(*number);
         let Some(bytes) = read_global(platform, &name)? else {
@@ -720,11 +736,12 @@ fn read_boot_state(platform: &impl ExternalPlatform) -> BackendResult<BootState>
         };
         // An entry this program cannot read is somebody else's. It keeps its place in BootOrder
         // and must not hide the entries that can be read, Windows Boot Manager among them.
-        if let Ok(option) = decode_load_option(&bytes) {
-            entries.push(BootEntry {
+        match decode_load_option(&bytes) {
+            Ok(option) => entries.push(BootEntry {
                 number: *number,
                 option,
-            });
+            }),
+            Err(reason) => unreadable.push((*number, reason)),
         }
     }
     Ok(BootState {
@@ -732,6 +749,7 @@ fn read_boot_state(platform: &impl ExternalPlatform) -> BackendResult<BootState>
         next: read_optional_u16(platform, "BootNext")?,
         current: read_optional_u16(platform, "BootCurrent")?,
         entries,
+        unreadable,
         taken: Vec::new(),
     })
 }
@@ -1150,7 +1168,15 @@ fn esp_missing(reason: ExternalEspReason) -> ExternalEspState {
         found: false,
         successor_sha256: None,
         reason: Some(reason),
+        unreadable_entries: Vec::new(),
     }
+}
+
+fn unreadable_entries(boot: &BootState) -> Vec<String> {
+    boot.unreadable
+        .iter()
+        .map(|(number, reason)| format!("{}: {reason}", boot_variable_name(*number)))
+        .collect()
 }
 
 fn slot_string(slot: Slot) -> String {
@@ -1944,6 +1970,7 @@ mod tests {
 
         let status = inspect(&fixture.platform, &fixture.resources()).unwrap();
         assert!(status.esp.found);
+        assert!(status.esp.unreadable_entries.is_empty());
 
         prepare_diagnostic(&fixture.platform, &medium, &fixture.resources()).unwrap();
         assert_eq!(boot_order(&fixture.platform), [5, 0, 4, 2]);
@@ -1955,6 +1982,26 @@ mod tests {
         assert_eq!(variables.get("Boot0005"), Some(&unreadable));
         assert_eq!(variables.get("Boot0001"), Some(&unlisted));
         assert!(!variables.contains_key("Boot0002"));
+        drop(variables);
+
+        // With no readable Windows Boot Manager left, the status names what could not be read.
+        fixture
+            .platform
+            .variables
+            .borrow_mut()
+            .insert("Boot0004".into(), unreadable);
+        let status = inspect(&fixture.platform, &fixture.resources()).unwrap();
+        assert_eq!(
+            status.esp.reason,
+            Some(ExternalEspReason::NoWindowsBootManager)
+        );
+        assert_eq!(
+            status.esp.unreadable_entries,
+            [
+                "Boot0005: load option device-path length exceeds the input",
+                "Boot0004: load option device-path length exceeds the input"
+            ]
+        );
     }
 
     #[test]
