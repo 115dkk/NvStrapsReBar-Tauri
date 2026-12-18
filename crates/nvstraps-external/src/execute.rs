@@ -90,16 +90,46 @@ pub struct Applied {
     /// Reconnect the target's firmware drivers only after a successful restore.
     pub detached: bool,
 }
+/// A register that did not read back as the value written to it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Mismatch {
+    pub register: Register,
+    pub wrote: u32,
+    pub read: u32,
+}
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Failure {
     pub reason: &'static str,
     pub rollback_failed: bool,
+    /// A write the register did not hold: the one `reason` is about, or a strap write that
+    /// preceded a wrong BAR1 size.
+    pub mismatch: Option<Mismatch>,
+    /// The BAR1 size measured, when it was not the planned one.
+    pub measured: Option<u64>,
 }
 
 fn fail(reason: &'static str) -> Failure {
     Failure {
         reason,
         rollback_failed: false,
+        mismatch: None,
+        measured: None,
+    }
+}
+
+/// Why `transact` stopped.
+struct Stop {
+    reason: &'static str,
+    mismatch: Option<Mismatch>,
+    measured: Option<u64>,
+}
+impl From<&'static str> for Stop {
+    fn from(reason: &'static str) -> Self {
+        Self {
+            reason,
+            mismatch: None,
+            measured: None,
+        }
     }
 }
 
@@ -199,20 +229,18 @@ fn apply_unbound(
             measured_bytes,
             detached,
         }),
-        Err(reason) => Err(Failure {
-            reason,
+        Err(stop) => Err(Failure {
+            reason: stop.reason,
             rollback_failed: restore(machine, &saved, plan.destination, reserved).is_err(),
+            mismatch: stop.mismatch,
+            measured: stop.measured,
         }),
     }
 }
 
 /// Every write of `apply`. `saved.straps` is set once the straps have been read, which
 /// tells `restore` whether there is anything to put back in them.
-fn transact(
-    machine: &mut impl Machine,
-    plan: &Plan,
-    saved: &mut Saved,
-) -> Result<u64, &'static str> {
+fn transact(machine: &mut impl Machine, plan: &Plan, saved: &mut Saved) -> Result<u64, Stop> {
     write_checked(machine, Register::Command, saved.command & !6)?;
     // Nearest the root first, so that no bridge forwards an address its parent does not.
     for bridge in &plan.bridges {
@@ -237,22 +265,30 @@ fn transact(
     ];
     // All ones is what a read returns when nothing answers at BAR0.
     if straps.contains(&u32::MAX) {
-        return Err("BAR0 does not answer with decoding on");
+        return Err("BAR0 does not answer with decoding on".into());
     }
     saved.straps = Some(straps);
     let selector = plan.size.trailing_zeros() as u8 - 26;
     let change = nvstraps_core::straps::plan_bar1_straps(straps[0], straps[1], selector)
         .map_err(|_| "invalid strap size")?;
+    // What a strap register reads back as is the hardware's business, the override bit
+    // above all. The measurement below decides whether the size took effect; a register
+    // that read back another size field is kept for the error if it did not.
+    let mut unheld = None;
     if let Some(s) = change.set0 {
-        write_checked(machine, Register::Strap0, s.register_value)?;
+        unheld = unheld.or(write_strap(machine, Register::Strap0, s)?);
     }
     if let Some(s) = change.set1 {
-        write_checked(machine, Register::Strap1, s.register_value)?;
+        unheld = unheld.or(write_strap(machine, Register::Strap1, s)?);
     }
     write_checked(machine, Register::Command, saved.command & !6)?;
     let size = machine.aperture()?;
     if size != plan.size {
-        return Err("hardware aperture readback mismatch");
+        return Err(Stop {
+            reason: "hardware aperture readback mismatch",
+            mismatch: unheld,
+            measured: Some(size),
+        });
     }
     write_checked(
         machine,
@@ -278,26 +314,30 @@ pub fn restore(
 ) -> Result<(), &'static str> {
     // Never restore the old address while the enlarged aperture still decodes there.
     // If quiescing or restoring straps fails, retain the reservation and stop.
-    write_checked(machine, Register::Command, saved.command & !6)?;
+    write_checked(machine, Register::Command, saved.command & !6).map_err(|stop| stop.reason)?;
     write_checked(
         machine,
         Register::Bar1High,
         (destination.start >> 32) as u32,
-    )?;
+    )
+    .map_err(|stop| stop.reason)?;
     write_checked(
         machine,
         Register::Bar1Low,
         destination.start as u32 | (saved.low & 15),
-    )?;
+    )
+    .map_err(|stop| stop.reason)?;
     if let Some(straps) = saved.straps {
-        write_checked(machine, Register::Command, (saved.command & !4) | 2)?;
-        write_checked(machine, Register::Strap0, straps[0])?;
-        write_checked(machine, Register::Strap1, straps[1])?;
-        write_checked(machine, Register::Command, saved.command & !6)?;
+        write_checked(machine, Register::Command, (saved.command & !4) | 2)
+            .map_err(|stop| stop.reason)?;
+        write_checked(machine, Register::Strap0, straps[0]).map_err(|stop| stop.reason)?;
+        write_checked(machine, Register::Strap1, straps[1]).map_err(|stop| stop.reason)?;
+        write_checked(machine, Register::Command, saved.command & !6)
+            .map_err(|stop| stop.reason)?;
     }
-    write_checked(machine, Register::Bar1High, saved.high)?;
-    write_checked(machine, Register::Bar1Low, saved.low)?;
-    write_checked(machine, Register::Command, saved.command)?;
+    write_checked(machine, Register::Bar1High, saved.high).map_err(|stop| stop.reason)?;
+    write_checked(machine, Register::Bar1Low, saved.low).map_err(|stop| stop.reason)?;
+    write_checked(machine, Register::Command, saved.command).map_err(|stop| stop.reason)?;
     // BAR1 is back inside the original ranges. Farthest from the root first, so that again
     // no bridge forwards an address its parent does not.
     for (bridge, window) in saved.bridges.iter().rev() {
@@ -350,10 +390,38 @@ pub fn narrow(
     bridge_write_checked(machine, bridge, BridgeRegister::LimitUpper, limit)
 }
 
-fn write_checked(m: &mut impl Machine, r: Register, value: u32) -> Result<(), &'static str> {
+fn write_checked(m: &mut impl Machine, r: Register, value: u32) -> Result<(), Stop> {
     m.write(r, value)?;
-    if m.read(r)? != value {
-        return Err("register write readback mismatch");
+    let read = m.read(r)?;
+    if read != value {
+        return Err(Stop {
+            reason: "register write readback mismatch",
+            mismatch: Some(Mismatch {
+                register: r,
+                wrote: value,
+                read,
+            }),
+            measured: None,
+        });
     }
     Ok(())
+}
+
+/// Writes a strap register. Returns the write when the BAR1 size field did not read back
+/// as written, which by itself stops nothing.
+fn write_strap(
+    m: &mut impl Machine,
+    r: Register,
+    strap: nvstraps_core::straps::StrapWrite,
+) -> Result<Option<Mismatch>, Stop> {
+    m.write(r, strap.register_value)?;
+    let read = m.read(r)?;
+    let field = !strap.resume_mask;
+    Ok(
+        (read & field != strap.register_value & field).then_some(Mismatch {
+            register: r,
+            wrote: strap.register_value,
+            read,
+        }),
+    )
 }

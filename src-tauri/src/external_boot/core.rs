@@ -725,8 +725,19 @@ fn external_medium_state(
             bar1_base: hex_u64(receipt.bar1_base),
             measured_bytes: receipt.measured_bytes,
         }),
-        last_error: state.last_error.clone(),
+        last_error: state.last_error.as_deref().map(last_error_reason),
     }
+}
+
+/// The reason line of last-error.txt, which is what the page looks up and shows. A file
+/// without one is shown whole.
+fn last_error_reason(contents: &str) -> String {
+    contents
+        .lines()
+        .find_map(|line| line.strip_prefix("reason="))
+        .unwrap_or(contents)
+        .trim()
+        .to_owned()
 }
 
 fn medium_has_state(state: &MediumState) -> bool {
@@ -2251,5 +2262,15 @@ mod tests {
                 "bootTimeUnixMs": NOW - 10_000
             })
         );
+    }
+    #[test]
+    fn the_page_gets_the_reason_line_of_last_error() {
+        assert_eq!(
+            last_error_reason(
+                "schema=1\nprogram=loader\nreason=register write readback mismatch: Strap0 wrote 0x80408080 read 0x00400080\n"
+            ),
+            "register write readback mismatch: Strap0 wrote 0x80408080 read 0x00400080"
+        );
+        assert_eq!(last_error_reason("something else"), "something else");
     }
 }
