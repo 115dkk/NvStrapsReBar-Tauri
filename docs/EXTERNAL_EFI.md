@@ -109,8 +109,8 @@ A different strap readback alone does not stop the loader. If BAR1 measures the 
 `last-error.txt` records the measurement, any strap mismatch, the sizes on offer and the control
 values written and read back.
 
-Not known yet: whether a physical host bridge forwards every address its `_CRS` declares, and
-whether Windows keeps the extended bridge range as it finds it. Both need a board.
+On the one board this has run on (see "Physical boards" below), the host bridge forwarded the
+address and Windows kept the extended bridge range as it found it. Other boards are not known.
 
 ### Known limits
 
@@ -124,8 +124,15 @@ whether Windows keeps the extended bridge range as it finds it. Both need a boar
   `BootOrder`; the loader then stops running until the app puts it first again.
 - **Cold boot only.** The loader installs no S3 resume script. Sleep (S3), hibernation and Fast
   Startup are outside what it supports.
-- **Physical boards.** Not tried yet; the receipt only says the loader reached the handoff. The app
-  checks the size Windows reports afterwards.
+- **Physical boards.** One so far ([#88](https://github.com/115dkk/NvStrapsReBar-Tauri/issues/88),
+  v1.1.23): an RTX 2060 Super behind the CPU's root port on an ASUS AM4 board (AMI firmware, Ryzen
+  with built-in graphics), from a USB drive, Secure Boot off, monitor on the motherboard. The
+  firmware had its display driver on the card; the loader detached it, extended the root port's
+  range from 289 MiB downwards to `0x7C00000000`, selected 8 GiB, and Windows shows the card's large
+  memory range at `0x7C00000000`-`0x7DFFFFFFFF` with no conflicts. Everything else is untried: other
+  boards and firmware, Intel platforms, a bridge chain of more than one, Secure Boot on a physical
+  board, and the installed mode over many restarts. The receipt only says the loader reached the
+  handoff; the app checks the size Windows reports afterwards.
 
 ## Secure Boot
 
