@@ -71,7 +71,8 @@ pub struct Saved {
     pub command: u32,
     pub low: u32,
     pub high: u32,
-    pub straps: [u32; 2],
+    /// The straps as they were, once the transaction has read them.
+    pub straps: Option<[u32; 2]>,
     /// The original range registers of every bridge the plan enlarges, in the plan's order.
     pub bridges: Vec<(Slot, BridgeWindow)>,
 }
@@ -112,14 +113,11 @@ pub fn apply(machine: &mut impl Machine, plan: &Plan) -> Result<Applied, Failure
         }
         bridges.push((bridge.slot, window));
     }
-    let saved = Saved {
+    let mut saved = Saved {
         command: machine.read(Register::Command).map_err(fail)?,
         low: machine.read(Register::Bar1Low).map_err(fail)?,
         high: machine.read(Register::Bar1High).map_err(fail)?,
-        straps: [
-            machine.read(Register::Strap0).map_err(fail)?,
-            machine.read(Register::Strap1).map_err(fail)?,
-        ],
+        straps: None,
         bridges,
     };
     let gpu = current
@@ -133,61 +131,23 @@ pub fn apply(machine: &mut impl Machine, plan: &Plan) -> Result<Applied, Failure
         .find(|b| b.index == 1)
         .ok_or_else(|| fail("BAR1 disappeared"))?;
     if saved.command != u32::from(gpu.command)
-        || saved.straps != gpu.straps.unwrap_or([0; 2])
         || (u64::from(saved.high) << 32 | u64::from(saved.low & !15)) != bar.span.start
+    {
+        return Err(fail("live registers differ from diagnostic"));
+    }
+    // The diagnostic has the straps only when it found decoding on, and then they can be
+    // read now as well.
+    if let Some(straps) = gpu.straps
+        && [
+            machine.read(Register::Strap0).map_err(fail)?,
+            machine.read(Register::Strap1).map_err(fail)?,
+        ] != straps
     {
         return Err(fail("live registers differ from diagnostic"));
     }
     let reserved = plan.reserved();
     machine.reserve(reserved).map_err(fail)?;
-    let operation = (|| {
-        write_checked(machine, Register::Command, saved.command & !6)?;
-        // Nearest the root first, so that no bridge forwards an address its parent does not.
-        for bridge in &plan.bridges {
-            widen(machine, bridge)?;
-        }
-        write_checked(
-            machine,
-            Register::Bar1High,
-            (plan.destination.start >> 32) as u32,
-        )?;
-        write_checked(
-            machine,
-            Register::Bar1Low,
-            plan.destination.start as u32 | (saved.low & 15),
-        )?;
-        // BAR0 must decode while programming straps. BAR1 already points into an
-        // exclusively reserved, non-overlapping destination; DMA remains disabled.
-        write_checked(machine, Register::Command, (saved.command & !4) | 2)?;
-        let selector = plan.size.trailing_zeros() as u8 - 26;
-        let straps =
-            nvstraps_core::straps::plan_bar1_straps(saved.straps[0], saved.straps[1], selector)
-                .map_err(|_| "invalid strap size")?;
-        if let Some(s) = straps.set0 {
-            write_checked(machine, Register::Strap0, s.register_value)?;
-        }
-        if let Some(s) = straps.set1 {
-            write_checked(machine, Register::Strap1, s.register_value)?;
-        }
-        write_checked(machine, Register::Command, saved.command & !6)?;
-        let size = machine.aperture()?;
-        if size != plan.size {
-            return Err("hardware aperture readback mismatch");
-        }
-        write_checked(
-            machine,
-            Register::Bar1High,
-            (plan.destination.start >> 32) as u32,
-        )?;
-        write_checked(
-            machine,
-            Register::Bar1Low,
-            plan.destination.start as u32 | (saved.low & 15),
-        )?;
-        write_checked(machine, Register::Command, saved.command & !4)?;
-        Ok(size)
-    })();
-    match operation {
+    match transact(machine, plan, &mut saved) {
         Ok(measured_bytes) => Ok(Applied {
             saved,
             destination: plan.destination,
@@ -199,6 +159,68 @@ pub fn apply(machine: &mut impl Machine, plan: &Plan) -> Result<Applied, Failure
             rollback_failed: restore(machine, &saved, plan.destination, reserved).is_err(),
         }),
     }
+}
+
+/// Every write of `apply`. `saved.straps` is set once the straps have been read, which
+/// tells `restore` whether there is anything to put back in them.
+fn transact(
+    machine: &mut impl Machine,
+    plan: &Plan,
+    saved: &mut Saved,
+) -> Result<u64, &'static str> {
+    write_checked(machine, Register::Command, saved.command & !6)?;
+    // Nearest the root first, so that no bridge forwards an address its parent does not.
+    for bridge in &plan.bridges {
+        widen(machine, bridge)?;
+    }
+    write_checked(
+        machine,
+        Register::Bar1High,
+        (plan.destination.start >> 32) as u32,
+    )?;
+    write_checked(
+        machine,
+        Register::Bar1Low,
+        plan.destination.start as u32 | (saved.low & 15),
+    )?;
+    // BAR0 must decode while reading and programming straps. BAR1 already points into an
+    // exclusively reserved, non-overlapping destination; DMA remains disabled.
+    write_checked(machine, Register::Command, (saved.command & !4) | 2)?;
+    let straps = [
+        machine.read(Register::Strap0)?,
+        machine.read(Register::Strap1)?,
+    ];
+    // All ones is what a read returns when nothing answers at BAR0.
+    if straps.contains(&u32::MAX) {
+        return Err("BAR0 does not answer with decoding on");
+    }
+    saved.straps = Some(straps);
+    let selector = plan.size.trailing_zeros() as u8 - 26;
+    let change = nvstraps_core::straps::plan_bar1_straps(straps[0], straps[1], selector)
+        .map_err(|_| "invalid strap size")?;
+    if let Some(s) = change.set0 {
+        write_checked(machine, Register::Strap0, s.register_value)?;
+    }
+    if let Some(s) = change.set1 {
+        write_checked(machine, Register::Strap1, s.register_value)?;
+    }
+    write_checked(machine, Register::Command, saved.command & !6)?;
+    let size = machine.aperture()?;
+    if size != plan.size {
+        return Err("hardware aperture readback mismatch");
+    }
+    write_checked(
+        machine,
+        Register::Bar1High,
+        (plan.destination.start >> 32) as u32,
+    )?;
+    write_checked(
+        machine,
+        Register::Bar1Low,
+        plan.destination.start as u32 | (saved.low & 15),
+    )?;
+    write_checked(machine, Register::Command, saved.command & !4)?;
+    Ok(size)
 }
 
 /// Undoes `apply`, whether it finished or stopped at any write. `destination` is where
@@ -222,10 +244,12 @@ pub fn restore(
         Register::Bar1Low,
         destination.start as u32 | (saved.low & 15),
     )?;
-    write_checked(machine, Register::Command, (saved.command & !4) | 2)?;
-    write_checked(machine, Register::Strap0, saved.straps[0])?;
-    write_checked(machine, Register::Strap1, saved.straps[1])?;
-    write_checked(machine, Register::Command, saved.command & !6)?;
+    if let Some(straps) = saved.straps {
+        write_checked(machine, Register::Command, (saved.command & !4) | 2)?;
+        write_checked(machine, Register::Strap0, straps[0])?;
+        write_checked(machine, Register::Strap1, straps[1])?;
+        write_checked(machine, Register::Command, saved.command & !6)?;
+    }
     write_checked(machine, Register::Bar1High, saved.high)?;
     write_checked(machine, Register::Bar1Low, saved.low)?;
     write_checked(machine, Register::Command, saved.command)?;

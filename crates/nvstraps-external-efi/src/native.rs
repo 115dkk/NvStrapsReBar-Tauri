@@ -615,7 +615,7 @@ fn read_device(
                 .checked_add(1)
                 .map(|end| Span { start: base, end })
                 .filter(|s| s.valid()),
-            prefetch_wide: kind == 1,
+            prefetch_wide: Some(kind == 1),
         })
     } else {
         None

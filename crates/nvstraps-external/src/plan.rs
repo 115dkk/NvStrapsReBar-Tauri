@@ -73,7 +73,6 @@ pub fn make_plan(
         || !bar1.memory
         || !bar1.width64
         || !bar1.prefetchable
-        || gpu.straps.is_none()
         || bar0.span.end - bar0.span.start < 0x101010
         || size <= bar1.span.end - bar1.span.start
     {
@@ -131,7 +130,7 @@ pub fn make_plan(
         ranges.push((
             device.slot,
             bridge.prefetch.ok_or(PlanError::NoAddressSpace)?,
-            bridge.prefetch_wide,
+            bridge.prefetch_wide == Some(true),
         ));
     }
     // What a destination, or the addresses a bridge newly forwards, must not touch: every

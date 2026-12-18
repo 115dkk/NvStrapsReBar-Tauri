@@ -30,9 +30,11 @@ impl Model {
         source.errors.retain(|error| !error.contains("SMBIOS"));
         let mut ports = source.devices.iter().filter_map(|device| {
             let bridge = device.bridge.as_ref()?;
-            bridge
-                .prefetch_wide
-                .then_some((device.slot, bridge.prefetch?, bridge.secondary))
+            (bridge.prefetch_wide == Some(true)).then_some((
+                device.slot,
+                bridge.prefetch?,
+                bridge.secondary,
+            ))
         });
         let (port, range, bus) = ports
             .next()
@@ -62,7 +64,8 @@ impl Model {
             product: 0x1e84,
             subsystem: 0x1234,
             class: 0x030000,
-            command: 6,
+            // As firmware leaves a GPU no driver uses: decoding off, so no straps were read.
+            command: 0,
             bars: vec![
                 Bar {
                     index: 0,
@@ -87,12 +90,12 @@ impl Model {
             bridge: None,
             driver_count: 0,
             console: false,
-            straps: Some([0x80008000, 0x80000000]),
+            straps: None,
         });
         source.devices.sort_by_key(|device| device.slot);
         Ok(Self {
             regs: [
-                6,
+                0,
                 bar1.start as u32 | 12,
                 (bar1.start >> 32) as u32,
                 0x80008000,
@@ -131,6 +134,10 @@ impl Machine for Model {
         Ok(())
     }
     fn read(&mut self, r: Register) -> Result<u32, &'static str> {
+        // The straps are behind BAR0, which answers only while memory decoding is on.
+        if matches!(r, Register::Strap0 | Register::Strap1) && self.regs[0] & 2 == 0 {
+            return Ok(u32::MAX);
+        }
         Ok(self.regs[index(r)])
     }
     fn write(&mut self, r: Register, v: u32) -> Result<(), &'static str> {

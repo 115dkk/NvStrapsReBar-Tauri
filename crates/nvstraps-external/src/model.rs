@@ -63,10 +63,10 @@ pub struct Bridge {
     pub secondary: u8,
     pub subordinate: u8,
     pub prefetch: Option<Span>,
-    /// The prefetchable base and limit registers hold 64-bit addresses. Reports written before
-    /// this field existed read as false, and no bridge in them is ever changed.
+    /// Whether the prefetchable base and limit registers hold 64-bit addresses. A report
+    /// written before the diagnostic recorded this has none, and is out of date.
     #[serde(default)]
-    pub prefetch_wide: bool,
+    pub prefetch_wide: Option<bool>,
 }
 
 /// A bridge whose prefetchable range a plan enlarges.
@@ -93,6 +93,8 @@ pub struct Device {
     pub bridge: Option<Bridge>,
     pub driver_count: u32,
     pub console: bool,
+    /// The strap registers, read through BAR0. Firmware leaves memory decoding off on a GPU
+    /// no driver uses, and the diagnostic changes nothing, so it has none for such a GPU.
     pub straps: Option<[u32; 2]>,
 }
 

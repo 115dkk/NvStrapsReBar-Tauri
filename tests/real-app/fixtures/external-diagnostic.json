@@ -39,7 +39,8 @@
         "prefetch": {
           "start": 4294967296,
           "end": 68719476736
-        }
+        },
+        "prefetchWide": true
       },
       "driverCount": 1,
       "console": false,

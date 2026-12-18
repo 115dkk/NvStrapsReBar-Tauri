@@ -98,6 +98,11 @@ The loader writes the bridge nearest the root first and in an order that never m
 forward less than before, checks every register by reading it back, and on any failure, or when the
 successor returns, puts BAR1 and then every bridge register back.
 
+Firmware leaves memory decoding off on a GPU that no firmware driver uses, which is the only kind
+of GPU the plan accepts. The diagnostic changes nothing, so it cannot read that GPU's strap
+registers through BAR0. The loader reads them at the point where it has turned BAR0 decoding on to
+program them, refuses when nothing answers there, and leaves decoding as the firmware had it.
+
 Not known yet: whether a physical host bridge forwards every address its `_CRS` declares, and
 whether Windows keeps the extended bridge range as it finds it. Both need a board.
 

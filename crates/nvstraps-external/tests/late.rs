@@ -71,7 +71,7 @@ fn snapshot() -> Snapshot {
                     secondary: 1,
                     subordinate: 1,
                     prefetch: Some(span(0x100000000, 0x1000000000)),
-                    prefetch_wide: false,
+                    prefetch_wide: Some(false),
                 }),
                 driver_count: 1,
                 console: false,
@@ -123,7 +123,7 @@ fn plan_respects_alignment_other_functions_and_every_parent() {
         Err(PlanError::NoAddressSpace)
     );
     // The same bridge with 64-bit registers is extended upward over free root space.
-    s.devices[1].bridge.as_mut().unwrap().prefetch_wide = true;
+    s.devices[1].bridge.as_mut().unwrap().prefetch_wide = Some(true);
     let p = plan(&s);
     assert_eq!(p.destination, span(0x400000000, 0x600000000));
     assert_eq!(
@@ -146,7 +146,7 @@ fn tight() -> Snapshot {
     s.devices[0].bars[1].raw_low = 0xc000000c;
     let bridge = s.devices[1].bridge.as_mut().unwrap();
     bridge.prefetch = Some(span(0x7fc0000000, 0x7fd2100000));
-    bridge.prefetch_wide = true;
+    bridge.prefetch_wide = Some(true);
     s.available_mmio = vec![
         span(0x450200000, 0x7fc0000000),
         span(0x7ff0500000, 0x8000000000),
@@ -234,7 +234,7 @@ fn a_bridge_is_never_extended_over_anything_that_is_not_free() {
     }
     // The bridge's registers are 32-bit.
     let mut s = tight();
-    s.devices[1].bridge.as_mut().unwrap().prefetch_wide = false;
+    s.devices[1].bridge.as_mut().unwrap().prefetch_wide = Some(false);
     assert_eq!(
         make_plan(&s, slot(1, 0), 8 << 30, handoff(), &DECODED),
         Err(PlanError::NoAddressSpace)
@@ -365,6 +365,7 @@ struct Fake {
     bridge_writes: Vec<Slot>,
     /// A bridge and a range it must forward after every single write.
     watch: Option<(Slot, Span)>,
+    dead_bar0: bool,
     reserved: bool,
     writes: usize,
     fail: Option<usize>,
@@ -378,7 +379,7 @@ impl Fake {
         let bar1 = &source.devices[0].bars[1];
         Self {
             regs: [
-                6,
+                u32::from(source.devices[0].command),
                 bar1.raw_low,
                 (bar1.span.start >> 32) as u32,
                 0x80008000,
@@ -391,6 +392,7 @@ impl Fake {
                 .collect(),
             bridge_writes: Vec::new(),
             watch: None,
+            dead_bar0: false,
             source,
             reserved: false,
             writes: 0,
@@ -422,6 +424,12 @@ impl Machine for Fake {
         Ok(())
     }
     fn read(&mut self, r: Register) -> Result<u32, &'static str> {
+        // The straps are behind BAR0, which answers only while memory decoding is on.
+        if matches!(r, Register::Strap0 | Register::Strap1)
+            && (self.regs[0] & 2 == 0 || self.dead_bar0)
+        {
+            return Ok(u32::MAX);
+        }
         Ok(self.regs[index(r)])
     }
     fn write(&mut self, r: Register, v: u32) -> Result<(), &'static str> {
@@ -532,6 +540,50 @@ fn a_transaction_that_extends_a_bridge_puts_every_register_back() {
     );
     assert_eq!(m.writes, 0);
     assert!(!m.reserved);
+}
+#[test]
+fn a_gpu_the_firmware_left_with_decoding_off_has_its_straps_read_by_the_loader() {
+    // Issue #88: every device no firmware driver uses has command 0 in the report, so the
+    // diagnostic, which changes nothing, could not read this GPU's straps.
+    let mut s = tight();
+    s.devices[0].command = 0;
+    s.devices[0].straps = None;
+    let p = make_plan(&s, slot(1, 0), 8 << 30, handoff(), &DECODED).unwrap();
+    let mut m = Fake::with(s.clone());
+    let old = m.regs;
+    let applied = apply(&mut m, &p).unwrap();
+    assert_eq!(applied.measured_bytes, 8 << 30);
+    assert_eq!(applied.saved.straps, Some([0x80008000, 0x80000000]));
+    assert_eq!(m.regs[0], 0, "decoding is left as the firmware had it");
+    restore(
+        &mut m,
+        &applied.saved,
+        applied.destination,
+        applied.reserved,
+    )
+    .unwrap();
+    assert_eq!(m.regs, old);
+
+    let writes = {
+        let mut m = Fake::with(s.clone());
+        apply(&mut m, &p).unwrap();
+        m.writes
+    };
+    for fail in 1..=writes {
+        let mut m = Fake::with(s.clone());
+        m.fail = Some(fail);
+        let error = apply(&mut m, &p).unwrap_err();
+        assert!(!error.rollback_failed, "write {fail}");
+        assert_eq!(m.regs, old, "write {fail}");
+    }
+
+    // Nothing answers at BAR0: the straps read as all ones and are never written.
+    let mut m = Fake::with(s);
+    m.dead_bar0 = true;
+    let error = apply(&mut m, &p).unwrap_err();
+    assert_eq!(error.reason, "BAR0 does not answer with decoding on");
+    assert!(!error.rollback_failed);
+    assert_eq!(m.regs, old);
 }
 #[test]
 fn every_single_write_failure_restores_and_releases() {

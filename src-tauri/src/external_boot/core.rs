@@ -1226,6 +1226,9 @@ fn plan_error(error: PlanError) -> BackendError {
 fn media_error(message: String) -> BackendError {
     let code = if message.starts_with("foreign boot file:") {
         EXTERNAL_FOREIGN_BOOT_FILE
+    } else if message == media::OUTDATED_REPORT {
+        // To the user this is a missing report: the check has to run again.
+        EXTERNAL_NO_REPORT
     } else {
         EXTERNAL_WRITE
     };
@@ -1887,6 +1890,21 @@ mod tests {
         let error =
             save_certificate(&fixture.platform, USB_ROOT, &fixture.resources()).unwrap_err();
         assert_eq!(error_code(error), EXTERNAL_NOT_FAT);
+    }
+
+    #[test]
+    fn a_report_from_an_older_diagnostic_has_to_be_taken_again() {
+        let fixture = Fixture::new("outdated-report");
+        fixture.write_report(&fixture.esp);
+        let target = uefi_file_for_test(&fixture.esp, REPORT);
+        // Before the diagnostic recorded the width of a bridge's range registers.
+        let mut report: serde_json::Value =
+            serde_json::from_slice(&fs::read(&target).unwrap()).unwrap();
+        let bridge = report["devices"][0]["bridge"].as_object_mut().unwrap();
+        assert!(bridge.remove("prefetchWide").is_some());
+        fs::write(&target, serde_json::to_vec(&report).unwrap()).unwrap();
+        let error = read_report(&fixture.platform, &ExternalMedium::Esp).unwrap_err();
+        assert_eq!(error_code(error), EXTERNAL_NO_REPORT);
     }
 
     #[test]
