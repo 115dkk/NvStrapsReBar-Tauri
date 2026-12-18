@@ -43,6 +43,7 @@ if (mode === "diagnostic") {
   assert.notEqual(applied, before);
   assert.equal(restored, before, "the bridge's registers must return to their first values");
   assert.match(text, /EXTERNAL-LOADER: firmware drivers on the target: [1-9]\d* before, 0 after/);
+  assert.match(text, /EXTERNAL-LOADER: Resizable BAR offers 0x3fc0; control 0x00000821 -> 0x00000d21/);
   assert.match(text, /EXTERNAL-LOADER: firmware drivers attached again/);
   assert.match(text, /EXTERNAL-MODEL: firmware drivers after attach: [1-9]\d*/);
   for (const marker of ["aperture readback=8589934592", "EXTERNAL-HANDOFF: real LoadImage/StartImage reached successor", "restored=Ok(())", "EXTERNAL-MODEL: shared executor and chainload PASS"]) assert(text.includes(marker), `missing: ${marker}`);
