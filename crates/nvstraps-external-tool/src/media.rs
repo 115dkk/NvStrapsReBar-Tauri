@@ -720,6 +720,7 @@ mod tests {
                 path: nvstraps_external::WINDOWS_BOOT_MANAGER.to_owned(),
                 sha256: [1; 32],
             },
+            &[],
         )
         .unwrap()
     }

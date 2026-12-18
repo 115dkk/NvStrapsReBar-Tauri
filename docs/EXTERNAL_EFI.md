@@ -26,9 +26,10 @@ Both modes go through the same steps:
    Windows. It never sizes BARs by writing all ones.
 2. **Try.** In Windows the app plans BAR1's new place for the chosen GPU and size, pins Windows Boot
    Manager by SHA-256, and writes `NvStrapsLoader.efi` with the plan. At the next start the loader
-   compares a fresh diagnostic with the plan, reserves the destination, moves BAR1, programs the
-   straps, verifies the readback, writes a receipt, and starts Windows Boot Manager with
-   `LoadImage`/`StartImage`. The app then shows the size Windows sees.
+   compares a fresh diagnostic with the plan, reserves the destination, extends the bridges above
+   the GPU to it when they do not reach it, moves BAR1, programs the straps, verifies the readback,
+   writes a receipt, and starts Windows Boot Manager with `LoadImage`/`StartImage`. The app then
+   shows the size Windows sees.
 3. **Every start** (install mode only). After a good try the loader goes first in `BootOrder`.
    Windows Boot Manager stays next, so when the loader refuses or fails it returns to the firmware
    and Windows starts as before.
@@ -70,8 +71,35 @@ them. No other `Boot####` variable is written or reordered.
 - **A GPU that shows the picture, or that a firmware driver uses.** Its BAR1 cannot be moved while
   the GOP framebuffer lives in it. The page says so under that GPU and suggests connecting the
   monitor to the motherboard and letting the BIOS use the built-in graphics first.
-- **No room.** The loader only places BAR1 inside the existing root and bridge windows and free GCD
-  MMIO. It does not enlarge bridge windows, rewrite ACPI or restart PCI enumeration.
+- **No room.** See "Where the larger BAR goes" below. The loader does not move other devices,
+  rewrite ACPI or restart PCI enumeration.
+
+### Where the larger BAR goes
+
+A BIOS that starts with Resizable BAR off gives the bridge above the GPU just enough prefetchable
+address space for the BARs the card showed: 289 MiB for a 256 MiB BAR1 and a 32 MiB BAR3 (issue #88,
+on two boards). The firmware's own root report lists only what it handed out, so no larger BAR fits
+inside either. The plan therefore looks outside them, and takes an address only when two sources
+agree on it:
+
+- **The firmware lists it as unallocated MMIO** (the GCD memory space map in the diagnostic).
+- **Windows gives it to the PCI root.** The app reads the root device's assigned resources
+  (`ACPI\PNP0A08`, registry value `Control\AllocConfig`), which is what ACPI `_CRS` declares the
+  host bridge to decode. It uses them only when Windows and the diagnostic both show exactly one
+  PCI root with the same first bus.
+
+A bridge forwards one prefetchable range. To reach a destination outside it, the plan extends the
+range of every bridge between the root and the GPU across the addresses in between, and requires
+all of them to be free by both sources and to hold no BAR and no other bridge's range. It picks the
+destination that needs the smallest extension. Bridges with 32-bit prefetchable registers are never
+changed. The other prefetchable BARs behind the bridge stay where they are.
+
+The loader writes the bridge nearest the root first and in an order that never makes a bridge
+forward less than before, checks every register by reading it back, and on any failure, or when the
+successor returns, puts BAR1 and then every bridge register back.
+
+Not known yet: whether a physical host bridge forwards every address its `_CRS` declares, and
+whether Windows keeps the extended bridge range as it finds it. Both need a board.
 
 ### Known limits
 
@@ -149,6 +177,10 @@ it prints its usage, points to the app, and waits for Enter.
 .\nvstraps-external-tool.exe plan .\diagnostic.json 0 1 0 0 8192 `
   '\EFI\Microsoft\Boot\bootmgfw.efi' .\bootmgfw.efi `
   --cold-boot-experimental .\plan.json
+# The same, with the ranges the operating system gives the PCI root (hexadecimal, end exclusive):
+.\nvstraps-external-tool.exe plan .\diagnostic.json 0 1 0 0 8192 `
+  '\EFI\Microsoft\Boot\bootmgfw.efi' .\bootmgfw.efi `
+  --cold-boot-experimental .\plan.json --decoded=0x4000000000-0x8000000000
 .\nvstraps-external-tool.exe package .\NvStrapsDiagnostic.efi .\NvStrapsLoader.efi `
   .\plan.json .\external-package
 .\nvstraps-external-tool.exe inject .\original.fd .\NvStrapsReBar.ffs .\patched.fd
@@ -160,10 +192,13 @@ layout covers the injection.
 ## Proof in CI
 
 - `npm run test:qemu:external` boots unmodified OVMF with disk-loaded EFI files: the production
-  diagnostic enumerates QEMU's PCI and root resources and writes its report; a debug-only GPU model
-  feeds the real host planner and packager; the loader runs the shared transaction against that
-  model, measures 8 GiB from the strap fields and starts a successor with real `LoadImage`/`StartImage`;
-  return from the successor exercises restoration; production rejects synthetic plans; a changed
+  diagnostic enumerates QEMU's PCI and root resources and writes its report (the machine has a
+  device whose BARs follow a 64-bit BAR, and a root port with a 64-bit prefetchable range); a
+  debug-only GPU model, invented behind that real root port on the real census, feeds the real host
+  planner and packager; the loader runs the shared transaction against that model, extends the
+  root port's range in its real registers, measures 8 GiB from the strap fields and starts a
+  successor with real `LoadImage`/`StartImage`; return from the successor exercises restoration,
+  and the root port's registers must read as they did before; production rejects synthetic plans; a changed
   successor is refused before any write; a permanent write/restore failure halts before firmware
   fallback. The original OVMF hash stays unchanged, and only logs and reports are uploaded.
 - The real-app journeys (`tests/real-app/external-boot.spec.ts`, see
@@ -171,8 +206,9 @@ layout covers the injection.
   both modes, with the EFI system partition and the USB drive as folders and the boot variables in
   the simulated machine.
 - Unit tests cover load-option and device-path parsing, the boot-entry changes (foreign entries
-  untouched), the medium layout and ownership proof, candidate sizes, and the backend's command
-  sequence against an in-memory platform.
+  untouched), the medium layout and ownership proof, candidate sizes, the plan on the address
+  layout reported in issue #88, every single failed write of a transaction that extends a bridge,
+  Windows' resource list format, and the backend's command sequence against an in-memory platform.
 
 The GPU model does not emulate NVIDIA silicon. Physical Turing writes, Windows' view of the new
 aperture on real hardware, and sleep/resume need hardware trials.

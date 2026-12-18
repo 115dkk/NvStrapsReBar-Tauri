@@ -7,9 +7,40 @@ use std::{
 use nvstraps_external::*;
 use nvstraps_external_tool::*;
 
-const USAGE: &str = "usage: nvstraps-external-tool inspect <diagnostic.json> | plan <diagnostic.json> <segment> <bus> <device> <function> <MiB> <UEFI-next-path> <next.efi> --cold-boot-experimental <plan.json> | package <diagnostic.efi> <loader.efi> <plan.json> <new-output-dir> | inject <source.fd> <driver.ffs> <new-output.fd> | sign <in.efi> <certificate.der> <key.pem> <out.efi> | check-signed <image.efi> <certificate.der>";
+const USAGE: &str = "usage: nvstraps-external-tool inspect <diagnostic.json> | plan <diagnostic.json> <segment> <bus> <device> <function> <MiB> <UEFI-next-path> <next.efi> --cold-boot-experimental <plan.json> [--decoded=START-END[,START-END...] (hex, END exclusive)] | package <diagnostic.efi> <loader.efi> <plan.json> <new-output-dir> | inject <source.fd> <driver.ffs> <new-output.fd> | sign <in.efi> <certificate.der> <key.pem> <out.efi> | check-signed <image.efi> <certificate.der>";
 const GUIDED: &str =
     "The guided version is in NvStrapsReBar → \"Without changing the BIOS (experimental)\".";
+
+fn parse_decoded(argument: &str) -> Result<Vec<Span>, String> {
+    let address = |value: &str| {
+        let digits = value
+            .strip_prefix("0x")
+            .or_else(|| value.strip_prefix("0X"))
+            .unwrap_or(value);
+        if !digits.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return Err(format!("invalid hexadecimal address: {value}"));
+        }
+        u64::from_str_radix(digits, 16).map_err(|_| format!("invalid hexadecimal address: {value}"))
+    };
+    argument
+        .strip_prefix("--decoded=")
+        .ok_or("expected --decoded=START-END[,START-END...]")?
+        .split(',')
+        .map(|range| {
+            let (start, end) = range
+                .split_once('-')
+                .ok_or_else(|| format!("invalid decoded range: {range}"))?;
+            let span = Span {
+                start: address(start)?,
+                end: address(end)?,
+            };
+            if !span.valid() {
+                return Err(format!("invalid decoded range: {range}"));
+            }
+            Ok(span)
+        })
+        .collect()
+}
 
 fn run(arguments: &[String]) -> Result<(), String> {
     match arguments.first().map(String::as_str) {
@@ -20,7 +51,11 @@ fn run(arguments: &[String]) -> Result<(), String> {
                 serde_json::to_string_pretty(&snapshot).map_err(|error| error.to_string())?
             );
         }
-        Some("plan") if arguments.len() == 11 => {
+        Some("plan") if matches!(arguments.len(), 11 | 12) => {
+            let decoded = match arguments.get(11) {
+                Some(argument) => parse_decoded(argument)?,
+                None => Vec::new(),
+            };
             let snapshot = read_snapshot(Path::new(&arguments[1]))?;
             let parse = |index: usize| {
                 arguments[index]
@@ -47,6 +82,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
                     path: arguments[7].clone(),
                     sha256: digest(&successor),
                 },
+                &decoded,
             )
             .map_err(|error| format!("no external plan: {error:?}"))?;
             write_immutable(
@@ -179,4 +215,45 @@ fn console_belongs_to_this_process() -> bool {
 #[cfg(not(windows))]
 fn console_belongs_to_this_process() -> bool {
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decoded_ranges_are_hexadecimal_with_exclusive_ends() {
+        assert_eq!(
+            parse_decoded("--decoded=80000000-0xc0000000,0x4000000000-8000000000").unwrap(),
+            [
+                Span {
+                    start: 0x8000_0000,
+                    end: 0xc000_0000
+                },
+                Span {
+                    start: 0x40_0000_0000,
+                    end: 0x80_0000_0000
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn malformed_decoded_ranges_are_rejected() {
+        for argument in [
+            "1-2",
+            "--decoded=",
+            "--decoded=0x-1",
+            "--decoded=1",
+            "--decoded=1-1",
+            "--decoded=2-1",
+            "--decoded=+1-2",
+            "--decoded=1-2,",
+            "--decoded=1-2-3",
+            "--decoded=1-2,3-g",
+            "--decoded=1-10000000000000000",
+        ] {
+            assert!(parse_decoded(argument).is_err(), "{argument}");
+        }
+    }
 }

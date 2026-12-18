@@ -75,6 +75,10 @@ impl core::ExternalPlatform for UnsupportedExternalPlatform {
         Vec::new()
     }
 
+    fn pci_roots(&self) -> Vec<nvstraps_external_tool::root_ranges::RootRanges> {
+        Vec::new()
+    }
+
     fn reboot(&self) -> BackendResult<()> {
         Err(BackendError::UnsupportedPlatform)
     }

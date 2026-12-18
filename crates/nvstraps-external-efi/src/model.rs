@@ -1,94 +1,109 @@
-//! Explicitly synthetic GPU. Debug-only; exercised by a real OVMF disk-loaded EFI.
+//! A synthetic Turing GPU on a real machine. Debug-only; run from disk on a real OVMF.
+//!
+//! Everything but the GPU is what the production diagnostic reads: the roots, the devices,
+//! the bridges and the firmware's free MMIO. The GPU is invented behind a real bridge, so a
+//! plan made for it changes that bridge's registers on real firmware.
 use alloc::vec;
 use nvstraps_external::{
-    execute::{Machine, Register},
+    execute::{BridgeRegister, Machine, Register},
     *,
 };
+
+use crate::native::Bridges;
+
 pub struct Model {
     pub source: Snapshot,
     regs: [u32; 5],
+    bridges: Bridges,
     reserved: bool,
     pub fail_writes: bool,
     writes: usize,
 }
 impl Model {
-    pub fn new() -> Self {
-        let slot = Slot {
-            segment: 0,
-            bus: 1,
-            device: 0,
-            function: 0,
-        };
-        Self {
-            source: Snapshot {
-                schema: SCHEMA,
-                environment: Environment::QemuModel,
-                machine: "QEMU synthetic Turing model v1".into(),
-                firmware: "model-v1".into(),
-                enumeration_complete: true,
-                secure_boot: Some(false),
-                s3_save_state: false,
-                roots: vec![Root {
-                    segment: 0,
-                    first_bus: 1,
-                    last_bus: 255,
-                    memory: vec![Span {
-                        start: 0x100000000,
-                        end: 0x1000000000,
-                    }],
-                }],
-                devices: vec![Device {
-                    slot,
-                    vendor: 0x10de,
-                    product: 0x1e84,
-                    subsystem: 0x1234,
-                    class: 0x030000,
-                    command: 6,
-                    bars: vec![
-                        Bar {
-                            index: 0,
-                            span: Span {
-                                start: 0xc0000000,
-                                end: 0xc1000000,
-                            },
-                            memory: true,
-                            prefetchable: false,
-                            width64: false,
-                            raw_low: 0xc0000000,
-                        },
-                        Bar {
-                            index: 1,
-                            span: Span {
-                                start: 0x100000000,
-                                end: 0x110000000,
-                            },
-                            memory: true,
-                            prefetchable: true,
-                            width64: true,
-                            raw_low: 12,
-                        },
-                    ],
-                    bridge: None,
-                    driver_count: 0,
-                    console: false,
-                    straps: Some([0x80008000, 0x80000000]),
-                }],
-                available_mmio: vec![Span {
-                    start: 0x200000000,
-                    end: 0x1000000000,
-                }],
-                errors: vec![],
+    pub fn new() -> Result<Self, &'static str> {
+        const BAR1: u64 = 256 << 20;
+        let mut source = crate::native::capture();
+        source.environment = Environment::QemuModel;
+        // The identity is the model's own, so a machine without the record it is taken from
+        // can still run the model.
+        source.machine = "QEMU synthetic Turing model v2".into();
+        source.errors.retain(|error| !error.contains("SMBIOS"));
+        let mut ports = source.devices.iter().filter_map(|device| {
+            let bridge = device.bridge.as_ref()?;
+            bridge
+                .prefetch_wide
+                .then_some((device.slot, bridge.prefetch?, bridge.secondary))
+        });
+        let (port, range, bus) = ports
+            .next()
+            .ok_or("model needs a bridge with a 64-bit prefetchable range")?;
+        if ports.next().is_some() {
+            return Err("model needs exactly one such bridge");
+        }
+        drop(ports);
+        let bar1 = Span::from_size(range.start, BAR1)
+            .filter(|span| range.contains(*span) && range.start.is_multiple_of(BAR1))
+            .ok_or("model bridge range cannot hold BAR1")?;
+        if source
+            .devices
+            .iter()
+            .any(|device| device.slot.segment == port.segment && device.slot.bus == bus)
+        {
+            return Err("model bridge already has a device behind it");
+        }
+        source.devices.push(Device {
+            slot: Slot {
+                segment: port.segment,
+                bus,
+                device: 0,
+                function: 0,
             },
-            regs: [6, 12, 1, 0x80008000, 0x80000000],
+            vendor: 0x10de,
+            product: 0x1e84,
+            subsystem: 0x1234,
+            class: 0x030000,
+            command: 6,
+            bars: vec![
+                Bar {
+                    index: 0,
+                    span: Span {
+                        start: 0xc0000000,
+                        end: 0xc1000000,
+                    },
+                    memory: true,
+                    prefetchable: false,
+                    width64: false,
+                    raw_low: 0xc0000000,
+                },
+                Bar {
+                    index: 1,
+                    span: bar1,
+                    memory: true,
+                    prefetchable: true,
+                    width64: true,
+                    raw_low: bar1.start as u32 | 12,
+                },
+            ],
+            bridge: None,
+            driver_count: 0,
+            console: false,
+            straps: Some([0x80008000, 0x80000000]),
+        });
+        source.devices.sort_by_key(|device| device.slot);
+        Ok(Self {
+            regs: [
+                6,
+                bar1.start as u32 | 12,
+                (bar1.start >> 32) as u32,
+                0x80008000,
+                0x80000000,
+            ],
+            bridges: Bridges::open([port])?,
+            source,
             reserved: false,
             fail_writes: false,
             writes: 0,
-        }
-    }
-}
-impl Default for Model {
-    fn default() -> Self {
-        Self::new()
+        })
     }
 }
 fn index(r: Register) -> usize {
@@ -131,5 +146,17 @@ impl Machine for Model {
             return Err("model decoding still active");
         }
         Ok((64_u64 << 20) << (((self.regs[3] >> 14) & 3) + ((self.regs[4] >> 20) & 7)))
+    }
+    // The bridge is real, and so are these reads and writes.
+    fn bridge_read(&mut self, bridge: Slot, r: BridgeRegister) -> Result<u32, &'static str> {
+        self.bridges.read(bridge, r)
+    }
+    fn bridge_write(
+        &mut self,
+        bridge: Slot,
+        r: BridgeRegister,
+        value: u32,
+    ) -> Result<(), &'static str> {
+        self.bridges.write(bridge, r, value)
     }
 }

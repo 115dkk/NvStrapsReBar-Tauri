@@ -7,6 +7,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+use nvstraps_external_tool::root_ranges::{RootRanges, parse_resource_list};
 use windows_sys::{
     Win32::{
         Foundation::{
@@ -122,6 +123,43 @@ impl ExternalPlatform for WindowsExternalPlatform {
 
     fn gpus(&self) -> Vec<crate::devices::GpuDevice> {
         enumerate_gpus().unwrap_or_default()
+    }
+
+    fn pci_roots(&self) -> Vec<RootRanges> {
+        use winreg::{
+            RegKey,
+            enums::{HKEY_LOCAL_MACHINE, REG_RESOURCE_LIST},
+        };
+
+        let machine = RegKey::predef(HKEY_LOCAL_MACHINE);
+        let mut roots = Vec::new();
+        for id in ["PNP0A08", "PNP0A03"] {
+            let path = format!(r"SYSTEM\CurrentControlSet\Enum\ACPI\{id}");
+            let devices = match machine.open_subkey(path) {
+                Ok(devices) => devices,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(_) => return Vec::new(),
+            };
+            for instance in devices.enum_keys() {
+                let Ok(instance) = instance else {
+                    return Vec::new();
+                };
+                let Ok(config) = devices
+                    .open_subkey(format!(r"{instance}\Control"))
+                    .and_then(|key| key.get_raw_value("AllocConfig"))
+                else {
+                    continue;
+                };
+                if config.vtype != REG_RESOURCE_LIST {
+                    return Vec::new();
+                }
+                let Ok(root) = parse_resource_list(&config.bytes) else {
+                    return Vec::new();
+                };
+                roots.push(root);
+            }
+        }
+        roots
     }
 
     fn reboot(&self) -> BackendResult<()> {
@@ -642,6 +680,12 @@ impl Drop for FindVolumeGuard {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "reads PCI root assignments from this machine's registry"]
+    fn pci_roots() {
+        println!("{:#x?}", WindowsExternalPlatform::new().pci_roots());
+    }
 
     #[test]
     fn guid_and_multi_string_helpers_use_windows_wire_formats() {

@@ -6,7 +6,7 @@ use core::{
     slice,
 };
 use nvstraps_external::{
-    execute::{Machine, Register},
+    execute::{BridgeRegister, Machine, Register},
     *,
 };
 use uefi::{
@@ -83,7 +83,7 @@ fn cfg(io: &mut PciIo, offset: u32) -> Result<u32, &'static str> {
     Ok(value)
 }
 fn cfg_write(io: &mut PciIo, offset: u32, value: u32, width: u32) -> Result<(), &'static str> {
-    // SAFETY: Callers select Command u16 or aligned BAR u32, after plan validation.
+    // SAFETY: Callers select Command u16 or an aligned u32 register, after plan validation.
     unsafe { (io.pci_write)(io, width, offset, 1, ptr::from_ref(&value).cast()) }
         .to_result()
         .map_err(|_| "PCI write failed")
@@ -615,6 +615,7 @@ fn read_device(
                 .checked_add(1)
                 .map(|end| Span { start: base, end })
                 .filter(|s| s.valid()),
+            prefetch_wide: kind == 1,
         })
     } else {
         None
@@ -651,16 +652,74 @@ fn read_device(
     })
 }
 
+/// The PCI-to-PCI bridges whose prefetchable range a plan changes.
+pub struct Bridges(Vec<(Slot, ScopedProtocol<PciIo>)>);
+impl Bridges {
+    pub fn open(slots: impl IntoIterator<Item = Slot>) -> Result<Self, &'static str> {
+        let wanted: Vec<Slot> = slots.into_iter().collect();
+        let mut found = Vec::new();
+        if !wanted.is_empty() {
+            for h in handles::<PciIo>()? {
+                let mut io = open::<PciIo>(h)?;
+                let slot = location(&io)?;
+                if !wanted.contains(&slot) {
+                    continue;
+                }
+                let header = cfg(io.get_mut().ok_or("null PCI_IO")?, 12)?;
+                if (header >> 16) & 0x7f != 1 {
+                    return Err("planned bridge is not a PCI-to-PCI bridge");
+                }
+                found.push((slot, io));
+            }
+        }
+        if found.len() != wanted.len() {
+            return Err("planned bridge PCI_IO missing");
+        }
+        Ok(Self(found))
+    }
+    fn io(&mut self, bridge: Slot) -> Result<&mut PciIo, &'static str> {
+        let (_, io) = self
+            .0
+            .iter_mut()
+            .find(|(slot, _)| *slot == bridge)
+            .ok_or("bridge outside the plan")?;
+        let io = io.get_mut().ok_or("null PCI_IO")?;
+        if location(io)? != bridge {
+            return Err("PCI bridge changed");
+        }
+        Ok(io)
+    }
+    pub fn read(&mut self, bridge: Slot, r: BridgeRegister) -> Result<u32, &'static str> {
+        cfg(self.io(bridge)?, bridge_offset(r))
+    }
+    pub fn write(&mut self, bridge: Slot, r: BridgeRegister, v: u32) -> Result<(), &'static str> {
+        cfg_write(self.io(bridge)?, bridge_offset(r), v, 2)
+    }
+}
+fn bridge_offset(r: BridgeRegister) -> u32 {
+    match r {
+        BridgeRegister::Window => 0x24,
+        BridgeRegister::BaseUpper => 0x28,
+        BridgeRegister::LimitUpper => 0x2c,
+    }
+}
+
 pub struct NativeMachine {
     slot: Slot,
     io: ScopedProtocol<PciIo>,
+    bridges: Bridges,
 }
 impl NativeMachine {
-    pub fn new(slot: Slot) -> Result<Self, &'static str> {
+    pub fn new(plan: &Plan) -> Result<Self, &'static str> {
+        let bridges = Bridges::open(plan.bridges.iter().map(|bridge| bridge.slot))?;
         for h in handles::<PciIo>()? {
             let io = open::<PciIo>(h)?;
-            if location(&io)? == slot {
-                return Ok(Self { slot, io });
+            if location(&io)? == plan.target {
+                return Ok(Self {
+                    slot: plan.target,
+                    io,
+                    bridges,
+                });
             }
         }
         Err("target PCI_IO missing")
@@ -753,5 +812,16 @@ impl Machine for NativeMachine {
             .checked_add(1)
             .filter(|s| s.is_power_of_two())
             .ok_or("invalid BAR mask")
+    }
+    fn bridge_read(&mut self, bridge: Slot, r: BridgeRegister) -> Result<u32, &'static str> {
+        self.bridges.read(bridge, r)
+    }
+    fn bridge_write(
+        &mut self,
+        bridge: Slot,
+        r: BridgeRegister,
+        value: u32,
+    ) -> Result<(), &'static str> {
+        self.bridges.write(bridge, r, value)
     }
 }

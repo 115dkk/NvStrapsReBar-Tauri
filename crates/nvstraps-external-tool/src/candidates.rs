@@ -1,4 +1,4 @@
-use nvstraps_external::{Handoff, PlanError, Slot, Snapshot, make_plan};
+use nvstraps_external::{Handoff, PlanError, Slot, Snapshot, Span, make_plan};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SizeOption {
@@ -16,7 +16,7 @@ pub struct Candidate {
 }
 
 /// Evaluates every NVIDIA display controller against all larger supported BAR1 sizes.
-pub fn evaluate(snapshot: &Snapshot, handoff: &Handoff) -> Vec<Candidate> {
+pub fn evaluate(snapshot: &Snapshot, handoff: &Handoff, decoded: &[Span]) -> Vec<Candidate> {
     snapshot
         .devices
         .iter()
@@ -33,14 +33,20 @@ pub fn evaluate(snapshot: &Snapshot, handoff: &Handoff) -> Vec<Candidate> {
                 .filter(|bytes| *bytes > current_bar1_bytes)
                 .map(|bytes| SizeOption {
                     bytes,
-                    error: make_plan(snapshot, device.slot, bytes, handoff.clone()).err(),
+                    error: make_plan(snapshot, device.slot, bytes, handoff.clone(), decoded).err(),
                 })
                 .collect::<Vec<_>>();
             let refusal = common_error(&sizes).or_else(|| {
                 sizes.is_empty().then(|| {
-                    make_plan(snapshot, device.slot, 32_u64 << 30, handoff.clone())
-                        .err()
-                        .unwrap_or(PlanError::InvalidSize)
+                    make_plan(
+                        snapshot,
+                        device.slot,
+                        32_u64 << 30,
+                        handoff.clone(),
+                        decoded,
+                    )
+                    .err()
+                    .unwrap_or(PlanError::InvalidSize)
                 })
             });
             Candidate {
@@ -65,7 +71,7 @@ fn common_error(sizes: &[SizeOption]) -> Option<PlanError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nvstraps_external::{Bar, Device, Environment, Root, SCHEMA, Span};
+    use nvstraps_external::{Bar, Device, Environment, Root, SCHEMA};
 
     fn snapshot() -> Snapshot {
         Snapshot {
@@ -140,7 +146,7 @@ mod tests {
             path: "\\EFI\\Microsoft\\Boot\\bootmgfw.efi".to_owned(),
             sha256: [1; 32],
         };
-        let candidates = evaluate(&snapshot(), &handoff);
+        let candidates = evaluate(&snapshot(), &handoff, &[]);
         assert_eq!(candidates.len(), 1);
         assert_eq!(candidates[0].refusal, Some(PlanError::ConsoleInUse));
         assert!(
@@ -160,7 +166,7 @@ mod tests {
             path: nvstraps_external::WINDOWS_BOOT_MANAGER.to_owned(),
             sha256: [0x5a; 32],
         };
-        let candidates = evaluate(&snapshot, &handoff);
+        let candidates = evaluate(&snapshot, &handoff, &[]);
         assert_eq!(candidates.len(), 1);
         let option = candidates[0]
             .sizes
@@ -169,6 +175,6 @@ mod tests {
             .unwrap();
         assert_eq!(option.error, None);
         assert_eq!(candidates[0].refusal, None);
-        assert!(make_plan(&snapshot, candidates[0].slot, 8 << 30, handoff).is_ok());
+        assert!(make_plan(&snapshot, candidates[0].slot, 8 << 30, handoff, &[]).is_ok());
     }
 }
