@@ -27,7 +27,11 @@ pub struct BootState {
     pub order: Vec<u16>,
     pub next: Option<u16>,
     pub current: Option<u16>,
+    /// The BootOrder entries this program can read. One it cannot read keeps its place in
+    /// `order` and has no entry here, so it is never rewritten, moved or deleted.
     pub entries: Vec<BootEntry>,
+    /// Boot#### numbers known to hold a variable that is neither in `order` nor in `entries`.
+    pub taken: Vec<u16>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -61,6 +65,10 @@ pub fn owned_entry(state: &BootState, kind: EntryKind) -> Option<u16> {
 }
 
 /// Creates or rewrites an entry on Windows Boot Manager's partition and schedules it once.
+///
+/// A new entry gets a number outside `order`, `entries` and `taken`. Firmware also keeps
+/// Boot#### variables that BootOrder does not list, so the caller must check that the number
+/// returned for a new entry holds no variable, and add it to `taken` and ask again if it does.
 pub fn schedule(state: &BootState, kind: EntryKind) -> Result<(u16, BootChange), String> {
     let windows = windows_boot_manager(state).ok_or("Windows Boot Manager entry is unavailable")?;
     let drive = hard_drive_node(&windows.option.device_path)
@@ -175,6 +183,7 @@ fn free_number(state: &BootState) -> Option<u16> {
         .iter()
         .copied()
         .chain(state.entries.iter().map(|entry| entry.number))
+        .chain(state.taken.iter().copied())
         .collect::<HashSet<_>>();
     (u16::MIN..=u16::MAX).find(|number| !used.contains(number))
 }
@@ -225,6 +234,7 @@ mod tests {
                     option: option("Foreign last", "\\EFI\\Other\\last.efi"),
                 },
             ],
+            taken: Vec::new(),
         }
     }
 
@@ -303,6 +313,21 @@ mod tests {
         assert_eq!(first_number, second_number);
         assert_eq!(second.write[0].0, first_number);
         assert_eq!(second.order, None);
+    }
+
+    #[test]
+    fn a_new_entry_avoids_unreadable_and_unlisted_numbers() {
+        let mut state = initial();
+        // Boot0000 is in BootOrder but could not be read; Boot0001 exists outside BootOrder.
+        state.order.push(0);
+        state.taken.push(1);
+        let (number, change) = schedule(&state, EntryKind::Loader).unwrap();
+        assert_eq!(number, 2);
+        assert_eq!(change.order, Some(vec![7, 4, 9, 0, 2]));
+        apply(&mut state, &change);
+        let removal = remove_owned(&state);
+        assert_eq!(removal.delete, vec![2]);
+        assert_eq!(removal.order, Some(vec![7, 4, 9, 0]));
     }
 
     #[test]

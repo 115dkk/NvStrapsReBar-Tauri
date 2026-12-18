@@ -210,6 +210,8 @@ fn decode_ucs2(units: &[u16]) -> Option<String> {
         .collect()
 }
 
+/// The nodes of the first device path in a load option's FilePathList. That path names what
+/// the option boots; the paths after it are the operating system's own and are not read.
 fn walk_device_path(device_path: &[u8]) -> Option<Vec<&[u8]>> {
     let mut nodes = Vec::new();
     let mut at = 0;
@@ -238,7 +240,7 @@ fn walk_device_path(device_path: &[u8]) -> Option<Vec<&[u8]>> {
             }
         }
     }
-    (ended && at == device_path.len()).then_some(nodes)
+    ended.then_some(nodes)
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -343,6 +345,28 @@ mod tests {
         vendor_and_bbs.pop();
         assert_eq!(hard_drive_node(&vendor_and_bbs), None);
         assert_eq!(file_path(&vendor_and_bbs), None);
+    }
+
+    #[test]
+    fn reads_the_first_path_of_a_list_that_holds_several() {
+        let mut list = windows_path_by_hand();
+        // A second device path, as firmware and boot loaders append for their own use.
+        list.extend_from_slice(&[0x04, 0x04, 0x08, 0x00, b'X', 0, 0, 0, 0x7f, 0xff, 4, 0]);
+        let option = LoadOption {
+            attributes: LOAD_OPTION_ACTIVE,
+            description: "Windows Boot Manager".to_owned(),
+            device_path: list.clone(),
+            optional_data: vec![9],
+        };
+        assert_eq!(
+            decode_load_option(&encode_load_option(&option)).unwrap(),
+            option
+        );
+        assert_eq!(hard_drive_node(&list), Some(drive()));
+        assert_eq!(
+            file_path(&list).as_deref(),
+            Some("\\EFI\\Microsoft\\Boot\\bootmgfw.efi")
+        );
     }
 
     #[test]

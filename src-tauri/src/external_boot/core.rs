@@ -282,10 +282,7 @@ pub(crate) fn prepare_diagnostic(
     )
     .map_err(media_error)?;
     if resolved.kind == Medium::Esp {
-        let state = read_boot_state(platform)?;
-        let (_, change) = boot_entries::schedule(&state, EntryKind::Diagnostic)
-            .map_err(|error| external_error(EXTERNAL_WRITE, error))?;
-        apply_boot_change(platform, &change)?;
+        schedule_entry(platform, EntryKind::Diagnostic)?;
     }
     inspect(platform, resources)
 }
@@ -394,10 +391,7 @@ pub(crate) fn write_loader(
     )
     .map_err(media_error)?;
     if resolved.kind == Medium::Esp {
-        let boot = read_boot_state(platform)?;
-        let (_, change) = boot_entries::schedule(&boot, EntryKind::Loader)
-            .map_err(|error| external_error(EXTERNAL_WRITE, error))?;
-        apply_boot_change(platform, &change)?;
+        schedule_entry(platform, EntryKind::Loader)?;
     }
     inspect(platform, resources)
 }
@@ -724,19 +718,39 @@ fn read_boot_state(platform: &impl ExternalPlatform) -> BackendResult<BootState>
         let Some(bytes) = read_global(platform, &name)? else {
             continue;
         };
-        let option = decode_load_option(&bytes)
-            .map_err(|error| external_error(EXTERNAL_WRITE, format!("{name}: {error}")))?;
-        entries.push(BootEntry {
-            number: *number,
-            option,
-        });
+        // An entry this program cannot read is somebody else's. It keeps its place in BootOrder
+        // and must not hide the entries that can be read, Windows Boot Manager among them.
+        if let Ok(option) = decode_load_option(&bytes) {
+            entries.push(BootEntry {
+                number: *number,
+                option,
+            });
+        }
     }
     Ok(BootState {
         order,
         next: read_optional_u16(platform, "BootNext")?,
         current: read_optional_u16(platform, "BootCurrent")?,
         entries,
+        taken: Vec::new(),
     })
+}
+
+/// Schedules the entry of `kind` once, on a Boot#### number that holds nothing else.
+fn schedule_entry(platform: &impl ExternalPlatform, kind: EntryKind) -> BackendResult<()> {
+    let mut state = read_boot_state(platform)?;
+    loop {
+        let (number, change) = boot_entries::schedule(&state, kind)
+            .map_err(|error| external_error(EXTERNAL_WRITE, error))?;
+        // BootOrder does not list every Boot#### variable the firmware keeps.
+        if owned_entry(&state, kind) != Some(number)
+            && read_global(platform, &boot_variable_name(number))?.is_some()
+        {
+            state.taken.push(number);
+            continue;
+        }
+        return apply_boot_change(platform, &change);
+    }
 }
 
 fn apply_boot_change(platform: &impl ExternalPlatform, change: &BootChange) -> BackendResult<()> {
@@ -1910,6 +1924,37 @@ mod tests {
         assert!(!uefi_file_for_test(&fixture.esp, ESP_LOADER).exists());
         assert!(!fixture.esp.join("EFI/NvStraps").exists());
         fixture.assert_foreign_untouched();
+    }
+
+    #[test]
+    fn entries_nobody_can_read_hide_nothing_and_lose_nothing() {
+        let fixture = Fixture::new("unreadable-entries");
+        // Issue #88: USB entries share BootOrder with Windows Boot Manager on the reporter's
+        // board. Boot0005 is such an entry in a form this program cannot read, and Boot0001
+        // is a variable the firmware keeps without listing it in BootOrder.
+        let unreadable = vec![1, 0, 0, 0, 0xff, 0xff, b'U', 0, 0, 0, 0x7f];
+        let unlisted = fixture.foreign_boot.clone();
+        {
+            let mut variables = fixture.platform.variables.borrow_mut();
+            variables.insert("BootOrder".into(), encode_boot_order(&[5, 0, 4]));
+            variables.insert("Boot0005".into(), unreadable.clone());
+            variables.insert("Boot0001".into(), unlisted.clone());
+        }
+        let medium = ExternalMedium::Esp;
+
+        let status = inspect(&fixture.platform, &fixture.resources()).unwrap();
+        assert!(status.esp.found);
+
+        prepare_diagnostic(&fixture.platform, &medium, &fixture.resources()).unwrap();
+        assert_eq!(boot_order(&fixture.platform), [5, 0, 4, 2]);
+        assert_eq!(variable_u16(&fixture.platform, "BootNext"), Some(2));
+
+        remove(&fixture.platform, &medium, &fixture.resources()).unwrap();
+        assert_eq!(boot_order(&fixture.platform), [5, 0, 4]);
+        let variables = fixture.platform.variables.borrow();
+        assert_eq!(variables.get("Boot0005"), Some(&unreadable));
+        assert_eq!(variables.get("Boot0001"), Some(&unlisted));
+        assert!(!variables.contains_key("Boot0002"));
     }
 
     #[test]
