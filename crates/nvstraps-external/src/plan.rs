@@ -8,7 +8,6 @@ pub enum PlanError {
     IncompleteReport,
     NoTarget,
     UnsupportedGpu,
-    ActiveDriver,
     ConsoleInUse,
     InvalidBar,
     InvalidSize,
@@ -55,9 +54,6 @@ pub fn make_plan(
     }
     if gpu.console {
         return Err(PlanError::ConsoleInUse);
-    }
-    if gpu.driver_count != 0 {
-        return Err(PlanError::ActiveDriver);
     }
     let bar0 = gpu
         .bars

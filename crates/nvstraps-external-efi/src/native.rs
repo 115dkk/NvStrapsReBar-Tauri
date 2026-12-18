@@ -652,8 +652,18 @@ fn read_device(
     })
 }
 
+// Keep handles, not open protocols, across a census. OVMF can merge two GET_PROTOCOL
+// opens from the same image into one record, so the second close would fail.
+fn pci_io(handle: Handle, slot: Slot) -> Result<ScopedProtocol<PciIo>, &'static str> {
+    let io = open::<PciIo>(handle)?;
+    if location(io.get().ok_or("null PCI_IO")?)? != slot {
+        return Err("PCI target changed");
+    }
+    Ok(io)
+}
+
 /// The PCI-to-PCI bridges whose prefetchable range a plan changes.
-pub struct Bridges(Vec<(Slot, ScopedProtocol<PciIo>)>);
+pub struct Bridges(Vec<(Slot, Handle)>);
 impl Bridges {
     pub fn open(slots: impl IntoIterator<Item = Slot>) -> Result<Self, &'static str> {
         let wanted: Vec<Slot> = slots.into_iter().collect();
@@ -669,7 +679,7 @@ impl Bridges {
                 if (header >> 16) & 0x7f != 1 {
                     return Err("planned bridge is not a PCI-to-PCI bridge");
                 }
-                found.push((slot, io));
+                found.push((slot, h));
             }
         }
         if found.len() != wanted.len() {
@@ -677,23 +687,19 @@ impl Bridges {
         }
         Ok(Self(found))
     }
-    fn io(&mut self, bridge: Slot) -> Result<&mut PciIo, &'static str> {
-        let (_, io) = self
+    fn io(&self, bridge: Slot) -> Result<ScopedProtocol<PciIo>, &'static str> {
+        let (_, handle) = self
             .0
-            .iter_mut()
+            .iter()
             .find(|(slot, _)| *slot == bridge)
             .ok_or("bridge outside the plan")?;
-        let io = io.get_mut().ok_or("null PCI_IO")?;
-        if location(io)? != bridge {
-            return Err("PCI bridge changed");
-        }
-        Ok(io)
+        pci_io(*handle, bridge)
     }
     pub fn read(&mut self, bridge: Slot, r: BridgeRegister) -> Result<u32, &'static str> {
-        cfg(self.io(bridge)?, bridge_offset(r))
+        cfg(&mut *self.io(bridge)?, bridge_offset(r))
     }
     pub fn write(&mut self, bridge: Slot, r: BridgeRegister, v: u32) -> Result<(), &'static str> {
-        cfg_write(self.io(bridge)?, bridge_offset(r), v, 2)
+        cfg_write(&mut *self.io(bridge)?, bridge_offset(r), v, 2)
     }
 }
 fn bridge_offset(r: BridgeRegister) -> u32 {
@@ -706,28 +712,51 @@ fn bridge_offset(r: BridgeRegister) -> u32 {
 
 pub struct NativeMachine {
     slot: Slot,
-    io: ScopedProtocol<PciIo>,
+    handle: Handle,
     bridges: Bridges,
 }
 impl NativeMachine {
     pub fn new(plan: &Plan) -> Result<Self, &'static str> {
         let bridges = Bridges::open(plan.bridges.iter().map(|bridge| bridge.slot))?;
-        for h in handles::<PciIo>()? {
-            let io = open::<PciIo>(h)?;
-            if location(&io)? == plan.target {
+        Self::open(plan.target, bridges)
+    }
+    pub(crate) fn open(slot: Slot, bridges: Bridges) -> Result<Self, &'static str> {
+        for handle in handles::<PciIo>()? {
+            let io = open::<PciIo>(handle)?;
+            if location(&io)? == slot {
                 return Ok(Self {
-                    slot: plan.target,
-                    io,
+                    slot,
+                    handle,
                     bridges,
                 });
             }
         }
         Err("target PCI_IO missing")
     }
+    pub(crate) fn driver_count(&self) -> Result<u32, &'static str> {
+        drivers(self.handle)
+    }
 }
 impl Machine for NativeMachine {
     fn snapshot(&mut self) -> Result<Snapshot, &'static str> {
         Ok(capture())
+    }
+    fn detach(&mut self) -> Result<(), &'static str> {
+        let detached = boot::disconnect_controller(self.handle, None, None)
+            .map_err(|_| "firmware driver refused to detach")
+            .and_then(|()| self.driver_count())
+            .and_then(|count| match count {
+                0 => Ok(()),
+                _ => Err("a firmware driver stayed attached"),
+            });
+        // A refusal can leave some drivers detached and others not.
+        if detached.is_err() {
+            self.attach();
+        }
+        detached
+    }
+    fn attach(&mut self) {
+        let _ = boot::connect_controller(self.handle, &[], None, true);
     }
     fn reserve(&mut self, span: Span) -> Result<(), &'static str> {
         let d = dxe()?;
@@ -759,10 +788,7 @@ impl Machine for NativeMachine {
             .map_err(|_| "MMIO reservation release failed")
     }
     fn read(&mut self, r: Register) -> Result<u32, &'static str> {
-        let io = self.io.get_mut().ok_or("null PCI_IO")?;
-        if location(io)? != self.slot {
-            return Err("PCI target changed");
-        }
+        let io = &mut *pci_io(self.handle, self.slot)?;
         match r {
             Register::Command => cfg(io, 4).map(|v| v & 0xffff),
             Register::Bar1Low => cfg(io, 0x14),
@@ -772,7 +798,7 @@ impl Machine for NativeMachine {
         }
     }
     fn write(&mut self, r: Register, value: u32) -> Result<(), &'static str> {
-        let io = self.io.get_mut().ok_or("null PCI_IO")?;
+        let io = &mut *pci_io(self.handle, self.slot)?;
         match r {
             Register::Command => cfg_write(io, 4, value, 1),
             Register::Bar1Low => cfg_write(io, 0x14, value, 2),
@@ -792,7 +818,7 @@ impl Machine for NativeMachine {
         }
     }
     fn aperture(&mut self) -> Result<u64, &'static str> {
-        let io = self.io.get_mut().ok_or("null PCI_IO")?;
+        let io = &mut *pci_io(self.handle, self.slot)?;
         if cfg(io, 4)? & 6 != 0 {
             return Err("size measurement requires disabled decoding and DMA");
         }

@@ -23,7 +23,13 @@ run_vm() {
   # megasas-gen2 has a 64-bit BAR in registers 1-2 and another in 3-4, the layout on which
   # a BAR's register number and the number the firmware knows it by are no longer the same.
   # Only the native census gets it: its BARs would lie where the model's bridge has to grow.
-  if [[ "${label}" == native-diagnostic ]]; then devices+=(-device megasas-gen2); fi
+  if [[ "${label}" == native-diagnostic ]]; then
+    devices+=(-device megasas-gen2)
+  else
+    # The synthetic GPU borrows this controller's real firmware driver, outside the root port.
+    # Unlike qemu-xhci, EHCI has a 32-bit BAR and leaves room for the bridge to grow.
+    devices+=(-device usb-ehci,bus=pcie.0)
+  fi
   local disk="${RUN}/${label}.fat.img"
   # vvfat's writable directory bridge can mis-reconstruct newly allocated files.
   # Use a real FAT image and read the guest's bytes back through mtools instead.
@@ -62,6 +68,7 @@ cp -- "${MODEL}/NvStrapsDiagnostic.efi" "${RUN}/model/probe.efi"
 printf 'fs0:\\probe.efi\r\nreset -s\r\n' > "${RUN}/model/startup.nsh"
 run_vm "${RUN}/model" model-diagnostic
 node tools/check-external-evidence.mjs diagnostic "${RUN}/model/NvStrapsDiagnostic.json" qemuModel
+cp -- "${RUN}/model/NvStrapsDiagnostic.json" "${RUN}/logs/model-diagnostic.json"
 # The host names the ranges the operating system gives the PCI root. No operating system runs
 # here, so the test names the firmware's own free MMIO above 4 GiB.
 readonly DECODED="$(node -e '
@@ -114,6 +121,7 @@ printf '%s\n' \
   'PASS: diagnostic -> host plan -> immutable package -> EFI loader -> actual successor LoadImage/StartImage' \
   'PASS: shared transaction resized a synthetic Turing register model to 8 GiB and restored it on successor return' \
   'PASS: the plan extended a real bridge range on OVMF; the registers held it and returned to their first values' \
+  'PASS: OVMF detached the EHCI driver and connected it again after restoration' \
   'PASS: production loader rejects synthetic plans; altered successor rejected before mutation' \
   'PASS: permanent write/restore failure halts before firmware fallback (expected VM timeout)' \
   'GPU model is synthetic. No claim about physical Turing, vendor flash, Windows or S3 resume.' \

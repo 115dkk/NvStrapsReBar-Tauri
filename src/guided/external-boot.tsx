@@ -23,7 +23,6 @@ const LEGACY_BAR = 256 * 1024 * 1024;
 
 const refusalIds: Record<PlanErrorCode, StaticMessageId> = {
         consoleInUse: "ui.externalRefusalConsole",
-        activeDriver: "ui.externalRefusalDriver",
         noAddressSpace: "ui.externalRefusalAddressSpace",
         incompleteReport: "ui.externalRefusalIncomplete",
         unsupportedGpu: "ui.externalRefusalGpu",
