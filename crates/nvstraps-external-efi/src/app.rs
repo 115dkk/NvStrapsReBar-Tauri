@@ -171,7 +171,7 @@ pub fn diagnostic() -> Status {
     }
     match serde_json::to_vec_pretty(&snapshot)
         .map_err(|_| "diagnostic encoding failed")
-        .and_then(|bytes| save_new(REPORT, &bytes))
+        .and_then(|bytes| save_replace(REPORT, &bytes))
     {
         Ok(()) => {
             clear_last_error();
