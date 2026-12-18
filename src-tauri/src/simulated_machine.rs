@@ -516,6 +516,10 @@ impl ExternalPlatform for SimulatedExternalPlatform {
             .unwrap_or_default()
     }
 
+    fn pci_roots(&self) -> Vec<nvstraps_external_tool::root_ranges::RootRanges> {
+        Vec::new()
+    }
+
     fn reboot(&self) -> BackendResult<()> {
         append_reboot_request_at(&self.path, RebootKind::ExternalBoot)
     }

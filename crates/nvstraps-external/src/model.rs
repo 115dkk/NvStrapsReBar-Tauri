@@ -63,6 +63,21 @@ pub struct Bridge {
     pub secondary: u8,
     pub subordinate: u8,
     pub prefetch: Option<Span>,
+    /// Whether the prefetchable base and limit registers hold 64-bit addresses. A report
+    /// written before the diagnostic recorded this has none, and is out of date.
+    #[serde(default)]
+    pub prefetch_wide: Option<bool>,
+}
+
+/// A bridge whose prefetchable range a plan enlarges.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct BridgeRange {
+    pub slot: Slot,
+    /// The whole range after the change.
+    pub prefetch: Span,
+    /// The part of `prefetch` the bridge did not forward before.
+    pub added: Span,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -78,6 +93,8 @@ pub struct Device {
     pub bridge: Option<Bridge>,
     pub driver_count: u32,
     pub console: bool,
+    /// The strap registers, read through BAR0. Firmware leaves memory decoding off on a GPU
+    /// no driver uses, and the diagnostic changes nothing, so it has none for such a GPU.
     pub straps: Option<[u32; 2]>,
 }
 
@@ -132,4 +149,21 @@ pub struct Plan {
     pub size: u64,
     pub destination: Span,
     pub handoff: Handoff,
+    /// Address ranges the operating system reports for the target's PCI root, from the host
+    /// that made the plan. The firmware's own root report lists only what it handed out.
+    #[serde(default)]
+    pub decoded: Vec<Span>,
+    /// Bridges above the target whose prefetchable range grows to reach `destination`, the
+    /// one nearest the root first. Empty when `destination` is inside every range already.
+    #[serde(default)]
+    pub bridges: Vec<BridgeRange>,
+}
+
+impl Plan {
+    /// The free address space the plan takes from the firmware: everything it makes decode.
+    pub fn reserved(&self) -> Span {
+        self.bridges
+            .last()
+            .map_or(self.destination, |bridge| bridge.added)
+    }
 }

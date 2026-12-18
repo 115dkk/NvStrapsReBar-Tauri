@@ -17,6 +17,13 @@ readonly TOOL="${REPO_ROOT}/target/debug/nvstraps-external-tool"
 
 run_vm() {
   local folder="$1" label="$2"
+  # The root port is a real bridge with a 64-bit prefetchable range and nothing behind it.
+  # The model puts its synthetic GPU there, so a plan for it changes real bridge registers.
+  local devices=(-device pcie-root-port,id=nvrp,pref64-reserve=512M)
+  # megasas-gen2 has a 64-bit BAR in registers 1-2 and another in 3-4, the layout on which
+  # a BAR's register number and the number the firmware knows it by are no longer the same.
+  # Only the native census gets it: its BARs would lie where the model's bridge has to grow.
+  if [[ "${label}" == native-diagnostic ]]; then devices+=(-device megasas-gen2); fi
   local disk="${RUN}/${label}.fat.img"
   # vvfat's writable directory bridge can mis-reconstruct newly allocated files.
   # Use a real FAT image and read the guest's bytes back through mtools instead.
@@ -26,12 +33,10 @@ run_vm() {
   cp -- "${VARS}" "${RUN}/${label}.vars.fd"
   local result=0
   # QEMU has no baseboard record of its own, and the machine identity needs one.
-  # megasas-gen2 has a 64-bit BAR in registers 1-2 and another in 3-4, the layout on which
-  # a BAR's register number and the number the firmware knows it by are no longer the same.
   timeout --signal=TERM "${3:-75}s" qemu-system-x86_64 \
     -machine q35,accel=tcg -m 512 \
     -smbios type=2,manufacturer=NvStrapsReBar,product=qemu-external \
-    -device megasas-gen2 \
+    "${devices[@]}" \
     -drive "if=pflash,format=raw,unit=0,readonly=on,file=${CODE}" \
     -drive "if=pflash,format=raw,unit=1,file=${RUN}/${label}.vars.fd" \
     -drive "format=raw,file=${disk}" \
@@ -53,8 +58,17 @@ cp -- "${MODEL}/NvStrapsDiagnostic.efi" "${RUN}/model/probe.efi"
 printf 'fs0:\\probe.efi\r\nreset -s\r\n' > "${RUN}/model/startup.nsh"
 run_vm "${RUN}/model" model-diagnostic
 node tools/check-external-evidence.mjs diagnostic "${RUN}/model/NvStrapsDiagnostic.json" qemuModel
+# The host names the ranges the operating system gives the PCI root. No operating system runs
+# here, so the test names the firmware's own free MMIO above 4 GiB.
+readonly DECODED="$(node -e '
+  const report = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+  const hex = (value) => "0x" + value.toString(16);
+  console.log(report.availableMmio.filter((span) => span.start >= 2 ** 32).map((span) => `${hex(span.start)}-${hex(span.end)}`).join(","));
+' "${RUN}/model/NvStrapsDiagnostic.json")"
 "${TOOL}" plan "${RUN}/model/NvStrapsDiagnostic.json" 0 1 0 0 8192 \
-  '\EFI\NvStraps\Next.efi' "${MODEL}/NvStrapsHandoffProbe.efi" --cold-boot-experimental "${RUN}/plan.json"
+  '\EFI\NvStraps\Next.efi' "${MODEL}/NvStrapsHandoffProbe.efi" --cold-boot-experimental "${RUN}/plan.json" \
+  "--decoded=${DECODED}"
+node tools/check-external-evidence.mjs plan "${RUN}/plan.json"
 "${TOOL}" package "${MODEL}/NvStrapsDiagnostic.efi" "${MODEL}/NvStrapsLoader.efi" "${RUN}/plan.json" "${RUN}/package"
 cp -- "${MODEL}/NvStrapsHandoffProbe.efi" "${RUN}/package/EFI/NvStraps/Next.efi"
 printf 'fs0:\\EFI\\BOOT\\BOOTX64.EFI\r\nreset -s\r\n' > "${RUN}/package/startup.nsh"
@@ -95,6 +109,7 @@ printf '%s\n' \
   'PASS: disk-loaded native diagnostic on unmodified OVMF' \
   'PASS: diagnostic -> host plan -> immutable package -> EFI loader -> actual successor LoadImage/StartImage' \
   'PASS: shared transaction resized a synthetic Turing register model to 8 GiB and restored it on successor return' \
+  'PASS: the plan extended a real bridge range on OVMF; the registers held it and returned to their first values' \
   'PASS: production loader rejects synthetic plans; altered successor rejected before mutation' \
   'PASS: permanent write/restore failure halts before firmware fallback (expected VM timeout)' \
   'GPU model is synthetic. No claim about physical Turing, vendor flash, Windows or S3 resume.' \

@@ -158,7 +158,14 @@ pub fn diagnostic() -> Status {
     #[cfg(not(feature = "qemu-model"))]
     let snapshot = crate::native::capture();
     #[cfg(feature = "qemu-model")]
-    let snapshot = crate::model::Model::new().source;
+    let snapshot = match crate::model::Model::new() {
+        Ok(model) => model.source,
+        Err(error) => {
+            write_last_error("diagnostic", error);
+            uefi::println!("EXTERNAL-DIAGNOSTIC: {error}");
+            return Status::ABORTED;
+        }
+    };
     for error in &snapshot.errors {
         uefi::println!("EXTERNAL-DIAGNOSTIC: incomplete: {error}");
     }
@@ -227,6 +234,24 @@ fn hash_hex(hash: &[u8; 32]) -> String {
     value
 }
 
+/// Prints what each bridge of the plan forwards right now, read from its registers.
+#[cfg(feature = "qemu-model")]
+fn print_bridges(machine: &mut impl Machine, plan: &Plan, moment: &str) {
+    use execute::BridgeRegister::{BaseUpper, LimitUpper, Window};
+    for bridge in &plan.bridges {
+        let window = [Window, BaseUpper, LimitUpper]
+            .map(|register| machine.bridge_read(bridge.slot, register).unwrap_or(0));
+        match execute::bridge_range(window) {
+            Some(range) => uefi::println!(
+                "EXTERNAL-MODEL: bridge {moment} {:#x}..{:#x}",
+                range.start,
+                range.end
+            ),
+            None => uefi::println!("EXTERNAL-MODEL: bridge {moment} unreadable"),
+        }
+    }
+}
+
 fn run() -> Result<(), &'static str> {
     let bytes = read_file(own_device()?, PLAN, MAX_REPORT_BYTES)?;
     let plan: Plan = serde_json::from_slice(&bytes).map_err(|_| "invalid plan JSON")?;
@@ -235,11 +260,11 @@ fn run() -> Result<(), &'static str> {
         if plan.source.environment != Environment::Physical {
             return Err("test plan rejected by production loader");
         }
-        crate::native::NativeMachine::new(plan.target)?
+        crate::native::NativeMachine::new(&plan)?
     };
     #[cfg(feature = "qemu-model")]
     let mut machine = {
-        let mut model = crate::model::Model::new();
+        let mut model = crate::model::Model::new()?;
         model.fail_writes = read_file(own_device()?, "\\EFI\\NvStraps\\model-fault.txt", 64)
             .is_ok_and(|value| value == b"permanent-write-failure");
         model
@@ -252,6 +277,8 @@ fn run() -> Result<(), &'static str> {
         plan.target,
         plan.source.environment
     );
+    #[cfg(feature = "qemu-model")]
+    print_bridges(&mut machine, &plan, "before");
     let applied = match execute::apply(&mut machine, &plan) {
         Ok(receipt) => receipt,
         Err(error) => {
@@ -273,6 +300,18 @@ fn run() -> Result<(), &'static str> {
         applied.measured_bytes,
         applied.destination.start
     );
+    for bridge in &plan.bridges {
+        uefi::println!(
+            "EXTERNAL-LOADER: bridge {:02x}:{:02x}.{:x} forwards {:#x}..{:#x}",
+            bridge.slot.bus,
+            bridge.slot.device,
+            bridge.slot.function,
+            bridge.prefetch.start,
+            bridge.prefetch.end
+        );
+    }
+    #[cfg(feature = "qemu-model")]
+    print_bridges(&mut machine, &plan, "applied");
     let receipt = format!(
         "schema=1\nenvironment={:?}\nsource={}\ntarget={:04x}:{:02x}:{:02x}.{:x}\nsizeBytes={}\nbar1Base={:#x}\nmeasuredBytes={}\nphase=before-handoff\n",
         plan.source.environment,
@@ -291,7 +330,12 @@ fn run() -> Result<(), &'static str> {
         receipt_hash[0], receipt_hash[1], receipt_hash[2], receipt_hash[3]
     );
     if let Err(error) = save_new(&name, receipt.as_bytes()) {
-        let rollback = execute::restore(&mut machine, applied.saved, applied.destination);
+        let rollback = execute::restore(
+            &mut machine,
+            &applied.saved,
+            applied.destination,
+            applied.reserved,
+        );
         let _ = boot::unload_image(next);
         uefi::println!("EXTERNAL-LOADER: receipt failure; rollback={rollback:?}");
         if rollback.is_err() {
@@ -302,9 +346,16 @@ fn run() -> Result<(), &'static str> {
     let result = boot::start_image(next);
     // A successor normally never returns. Returning to firmware must undo our
     // change before exposing the pre-existing PCI_IO resource descriptions again.
-    let rollback = execute::restore(&mut machine, applied.saved, applied.destination);
+    let rollback = execute::restore(
+        &mut machine,
+        &applied.saved,
+        applied.destination,
+        applied.reserved,
+    );
     let _ = boot::unload_image(next);
     uefi::println!("EXTERNAL-LOADER: successor returned={result:?}; restored={rollback:?}");
+    #[cfg(feature = "qemu-model")]
+    print_bridges(&mut machine, &plan, "restored");
     if rollback.is_err() {
         halt_failed_restore();
     }

@@ -8,7 +8,7 @@ use std::{
 };
 
 use nvstraps_external::{
-    Environment, Handoff, PlanError, Slot, WINDOWS_BOOT_MANAGER, digest, make_plan,
+    Environment, Handoff, PlanError, Slot, Snapshot, Span, WINDOWS_BOOT_MANAGER, digest, make_plan,
 };
 use nvstraps_external_tool::{
     authenticode,
@@ -22,7 +22,9 @@ use nvstraps_external_tool::{
         parse_boot_order,
     },
     media::{self, Images, Medium, MediumState, Stage},
-    read_bounded, signature_list, validate_application,
+    read_bounded,
+    root_ranges::RootRanges,
+    signature_list, validate_application,
 };
 use serde::{Deserialize, Serialize};
 
@@ -89,6 +91,8 @@ pub(crate) trait ExternalPlatform {
     fn now_unix_ms(&self) -> u64;
     fn boot_time_unix_ms(&self) -> BackendResult<u64>;
     fn gpus(&self) -> Vec<GpuDevice>;
+    /// The memory ranges the operating system assigned to each PCI root device. Empty when unknown.
+    fn pci_roots(&self) -> Vec<RootRanges>;
     fn reboot(&self) -> BackendResult<()>;
     fn reboot_to_firmware_setup(&self) -> BackendResult<()>;
 }
@@ -291,6 +295,17 @@ pub(crate) fn prepare_diagnostic(
     inspect(platform, resources)
 }
 
+/// Use Windows' ranges only when both reports identify a single root on the same first bus.
+fn decoded_ranges(platform: &impl ExternalPlatform, snapshot: &Snapshot) -> Vec<Span> {
+    let mut roots = platform.pci_roots();
+    match (roots.as_mut_slice(), snapshot.roots.as_slice()) {
+        ([root], [reported]) if root.first_bus == reported.first_bus => {
+            std::mem::take(&mut root.memory)
+        }
+        _ => Vec::new(),
+    }
+}
+
 pub(crate) fn read_report(
     platform: &impl ExternalPlatform,
     medium: &ExternalMedium,
@@ -311,36 +326,37 @@ pub(crate) fn read_report(
         sha256: successor_hash,
     };
     let windows_gpus = platform.gpus();
-    let candidates = candidates::evaluate(&snapshot, &handoff)
-        .into_iter()
-        .map(|candidate| {
-            let windows_gpu = windows_gpus.iter().find(|gpu| {
-                candidate.slot.segment == 0
-                    && candidate.slot.bus == gpu.bus
-                    && candidate.slot.device == gpu.device
-                    && candidate.slot.function == gpu.function
-            });
-            let selector = windows_gpu
-                .and_then(|gpu| gpu.recommended_bar_size_selector)
-                .or_else(|| nvstraps_core::registry::automatic_bar_size(candidate.product));
-            ExternalCandidate {
-                slot: candidate.slot,
-                name: windows_gpu.map(|gpu| gpu.name.clone()),
-                product: candidate.product,
-                current_bar1_bytes: candidate.current_bar1_bytes,
-                recommended_bytes: selector.and_then(nvstraps_core::registry::bar_size_bytes),
-                refusal: candidate.refusal,
-                sizes: candidate
-                    .sizes
-                    .into_iter()
-                    .map(|size| ExternalSizeOption {
-                        bytes: size.bytes,
-                        error: size.error,
-                    })
-                    .collect(),
-            }
-        })
-        .collect();
+    let candidates =
+        candidates::evaluate(&snapshot, &handoff, &decoded_ranges(platform, &snapshot))
+            .into_iter()
+            .map(|candidate| {
+                let windows_gpu = windows_gpus.iter().find(|gpu| {
+                    candidate.slot.segment == 0
+                        && candidate.slot.bus == gpu.bus
+                        && candidate.slot.device == gpu.device
+                        && candidate.slot.function == gpu.function
+                });
+                let selector = windows_gpu
+                    .and_then(|gpu| gpu.recommended_bar_size_selector)
+                    .or_else(|| nvstraps_core::registry::automatic_bar_size(candidate.product));
+                ExternalCandidate {
+                    slot: candidate.slot,
+                    name: windows_gpu.map(|gpu| gpu.name.clone()),
+                    product: candidate.product,
+                    current_bar1_bytes: candidate.current_bar1_bytes,
+                    recommended_bytes: selector.and_then(nvstraps_core::registry::bar_size_bytes),
+                    refusal: candidate.refusal,
+                    sizes: candidate
+                        .sizes
+                        .into_iter()
+                        .map(|size| ExternalSizeOption {
+                            bytes: size.bytes,
+                            error: size.error,
+                        })
+                        .collect(),
+                }
+            })
+            .collect();
     Ok(ExternalReport {
         environment: snapshot.environment,
         firmware: snapshot.firmware,
@@ -384,6 +400,7 @@ pub(crate) fn write_loader(
             path: WINDOWS_BOOT_MANAGER.to_owned(),
             sha256: successor_hash,
         },
+        &decoded_ranges(platform, &snapshot),
     )
     .map_err(plan_error)?;
     media::write_loader_stage(
@@ -1209,6 +1226,9 @@ fn plan_error(error: PlanError) -> BackendError {
 fn media_error(message: String) -> BackendError {
     let code = if message.starts_with("foreign boot file:") {
         EXTERNAL_FOREIGN_BOOT_FILE
+    } else if message == media::OUTDATED_REPORT {
+        // To the user this is a missing report: the check has to run again.
+        EXTERNAL_NO_REPORT
     } else {
         EXTERNAL_WRITE
     };
@@ -1279,6 +1299,7 @@ mod tests {
         now: Cell<u64>,
         boot_time: Cell<u64>,
         gpus: Vec<GpuDevice>,
+        pci_roots: RefCell<Vec<RootRanges>>,
         reboots: Cell<u64>,
         firmware_setup_reboots: Cell<u64>,
     }
@@ -1342,6 +1363,10 @@ mod tests {
 
         fn gpus(&self) -> Vec<GpuDevice> {
             self.gpus.clone()
+        }
+
+        fn pci_roots(&self) -> Vec<RootRanges> {
+            self.pci_roots.borrow().clone()
         }
 
         fn reboot(&self) -> BackendResult<()> {
@@ -1420,6 +1445,7 @@ mod tests {
                 now: Cell::new(NOW),
                 boot_time: Cell::new(NOW - 10_000),
                 gpus: vec![windows_gpu()],
+                pci_roots: RefCell::new(Vec::new()),
                 reboots: Cell::new(0),
                 firmware_setup_reboots: Cell::new(0),
             };
@@ -1864,6 +1890,53 @@ mod tests {
         let error =
             save_certificate(&fixture.platform, USB_ROOT, &fixture.resources()).unwrap_err();
         assert_eq!(error_code(error), EXTERNAL_NOT_FAT);
+    }
+
+    #[test]
+    fn a_report_from_an_older_diagnostic_has_to_be_taken_again() {
+        let fixture = Fixture::new("outdated-report");
+        fixture.write_report(&fixture.esp);
+        let target = uefi_file_for_test(&fixture.esp, REPORT);
+        // Before the diagnostic recorded the width of a bridge's range registers.
+        let mut report: serde_json::Value =
+            serde_json::from_slice(&fs::read(&target).unwrap()).unwrap();
+        let bridge = report["devices"][0]["bridge"].as_object_mut().unwrap();
+        assert!(bridge.remove("prefetchWide").is_some());
+        fs::write(&target, serde_json::to_vec(&report).unwrap()).unwrap();
+        let error = read_report(&fixture.platform, &ExternalMedium::Esp).unwrap_err();
+        assert_eq!(error_code(error), EXTERNAL_NO_REPORT);
+    }
+
+    #[test]
+    fn decoded_ranges_require_one_matching_root_on_each_side() {
+        let fixture = Fixture::new("decoded-ranges");
+        fixture.write_report(&fixture.esp);
+        let mut snapshot = media::read_report(&fixture.esp).unwrap();
+        let platform = &fixture.platform;
+        let root = RootRanges {
+            first_bus: 0,
+            memory: vec![Span {
+                start: 8 << 30,
+                end: 64 << 30,
+            }],
+        };
+        assert!(decoded_ranges(platform, &snapshot).is_empty());
+        platform.pci_roots.replace(vec![root.clone()]);
+        assert_eq!(decoded_ranges(platform, &snapshot), root.memory);
+
+        let other = RootRanges {
+            first_bus: 1,
+            ..root.clone()
+        };
+        platform
+            .pci_roots
+            .replace(vec![root.clone(), other.clone()]);
+        assert!(decoded_ranges(platform, &snapshot).is_empty());
+        platform.pci_roots.replace(vec![other]);
+        assert!(decoded_ranges(platform, &snapshot).is_empty());
+        platform.pci_roots.replace(vec![root]);
+        snapshot.roots.push(snapshot.roots[0].clone());
+        assert!(decoded_ranges(platform, &snapshot).is_empty());
     }
 
     #[test]

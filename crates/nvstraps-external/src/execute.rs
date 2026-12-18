@@ -1,4 +1,5 @@
-use crate::{Plan, Snapshot, Span, validate_plan};
+use crate::{BridgeRange, Plan, Slot, Snapshot, Span, validate_plan};
+use alloc::vec::Vec;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Register {
@@ -9,6 +10,45 @@ pub enum Register {
     Strap1,
 }
 
+/// The registers of a PCI-to-PCI bridge that hold its prefetchable range.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BridgeRegister {
+    /// Offset 0x24: the low halves of base and limit, 16 bits each.
+    Window,
+    /// Offset 0x28: the upper 32 bits of the base.
+    BaseUpper,
+    /// Offset 0x2c: the upper 32 bits of the limit.
+    LimitUpper,
+}
+
+/// The values of `Window`, `BaseUpper` and `LimitUpper` of one bridge.
+pub type BridgeWindow = [u32; 3];
+
+/// The register values that make a bridge with 64-bit registers forward `range`.
+pub fn bridge_window(range: Span) -> BridgeWindow {
+    let limit = range.end - 1;
+    [
+        (limit as u32 & 0xfff0_0000) | 0x1_0000 | ((range.start >> 16) as u32 & 0xfff0) | 1,
+        (range.start >> 32) as u32,
+        (limit >> 32) as u32,
+    ]
+}
+
+/// The range a bridge with 64-bit registers forwards, or `None` when the registers are
+/// 32-bit or describe no range.
+pub fn bridge_range(window: BridgeWindow) -> Option<Span> {
+    if window[0] & 0xf_000f != 0x1_0001 {
+        return None;
+    }
+    let start = u64::from(window[1]) << 32 | u64::from(window[0] & 0xfff0) << 16;
+    let limit = u64::from(window[2]) << 32 | u64::from(window[0] & 0xfff0_0000) | 0xf_ffff;
+    Some(Span {
+        start,
+        end: limit.checked_add(1)?,
+    })
+    .filter(|span| span.valid())
+}
+
 pub trait Machine {
     fn snapshot(&mut self) -> Result<Snapshot, &'static str>;
     fn reserve(&mut self, span: Span) -> Result<(), &'static str>;
@@ -17,19 +57,31 @@ pub trait Machine {
     fn write(&mut self, register: Register, value: u32) -> Result<(), &'static str>;
     /// Must quiesce memory decoding and measure the actual hardware mask, not a cached PCI_IO length.
     fn aperture(&mut self) -> Result<u64, &'static str>;
+    fn bridge_read(&mut self, bridge: Slot, register: BridgeRegister) -> Result<u32, &'static str>;
+    fn bridge_write(
+        &mut self,
+        bridge: Slot,
+        register: BridgeRegister,
+        value: u32,
+    ) -> Result<(), &'static str>;
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Saved {
     pub command: u32,
     pub low: u32,
     pub high: u32,
-    pub straps: [u32; 2],
+    /// The straps as they were, once the transaction has read them.
+    pub straps: Option<[u32; 2]>,
+    /// The original range registers of every bridge the plan enlarges, in the plan's order.
+    pub bridges: Vec<(Slot, BridgeWindow)>,
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Applied {
     pub saved: Saved,
     pub destination: Span,
+    /// What `Machine::reserve` was given, and what `restore` releases.
+    pub reserved: Span,
     pub measured_bytes: u64,
 }
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -45,14 +97,28 @@ pub fn apply(machine: &mut impl Machine, plan: &Plan) -> Result<Applied, Failure
     };
     let current = machine.snapshot().map_err(fail)?;
     validate_plan(plan, &current).map_err(|_| fail("stale or invalid deployment plan"))?;
-    let saved = Saved {
+    let mut bridges = Vec::new();
+    for bridge in &plan.bridges {
+        let window = read_window(machine, bridge.slot).map_err(fail)?;
+        // The diagnostic vouches for the range a bridge forwards now. Registers that say
+        // otherwise, or that are not 64-bit, are not a bridge this plan was made for.
+        let described = current
+            .devices
+            .iter()
+            .find(|d| d.slot == bridge.slot)
+            .and_then(|d| d.bridge.as_ref())
+            .and_then(|b| b.prefetch);
+        if described.is_none() || bridge_range(window) != described {
+            return Err(fail("live bridge registers differ from diagnostic"));
+        }
+        bridges.push((bridge.slot, window));
+    }
+    let mut saved = Saved {
         command: machine.read(Register::Command).map_err(fail)?,
         low: machine.read(Register::Bar1Low).map_err(fail)?,
         high: machine.read(Register::Bar1High).map_err(fail)?,
-        straps: [
-            machine.read(Register::Strap0).map_err(fail)?,
-            machine.read(Register::Strap1).map_err(fail)?,
-        ],
+        straps: None,
+        bridges,
     };
     let gpu = current
         .devices
@@ -65,90 +131,178 @@ pub fn apply(machine: &mut impl Machine, plan: &Plan) -> Result<Applied, Failure
         .find(|b| b.index == 1)
         .ok_or_else(|| fail("BAR1 disappeared"))?;
     if saved.command != u32::from(gpu.command)
-        || saved.straps != gpu.straps.unwrap_or([0; 2])
         || (u64::from(saved.high) << 32 | u64::from(saved.low & !15)) != bar.span.start
     {
         return Err(fail("live registers differ from diagnostic"));
     }
-    machine.reserve(plan.destination).map_err(fail)?;
-    let operation = (|| {
-        write_checked(machine, Register::Command, saved.command & !6)?;
-        write_checked(
-            machine,
-            Register::Bar1High,
-            (plan.destination.start >> 32) as u32,
-        )?;
-        write_checked(
-            machine,
-            Register::Bar1Low,
-            plan.destination.start as u32 | (saved.low & 15),
-        )?;
-        // BAR0 must decode while programming straps. BAR1 already points into an
-        // exclusively reserved, non-overlapping destination; DMA remains disabled.
-        write_checked(machine, Register::Command, (saved.command & !4) | 2)?;
-        let selector = plan.size.trailing_zeros() as u8 - 26;
-        let straps =
-            nvstraps_core::straps::plan_bar1_straps(saved.straps[0], saved.straps[1], selector)
-                .map_err(|_| "invalid strap size")?;
-        if let Some(s) = straps.set0 {
-            write_checked(machine, Register::Strap0, s.register_value)?;
-        }
-        if let Some(s) = straps.set1 {
-            write_checked(machine, Register::Strap1, s.register_value)?;
-        }
-        write_checked(machine, Register::Command, saved.command & !6)?;
-        let size = machine.aperture()?;
-        if size != plan.size {
-            return Err("hardware aperture readback mismatch");
-        }
-        write_checked(
-            machine,
-            Register::Bar1High,
-            (plan.destination.start >> 32) as u32,
-        )?;
-        write_checked(
-            machine,
-            Register::Bar1Low,
-            plan.destination.start as u32 | (saved.low & 15),
-        )?;
-        write_checked(machine, Register::Command, saved.command & !4)?;
-        Ok(size)
-    })();
-    match operation {
+    // The diagnostic has the straps only when it found decoding on, and then they can be
+    // read now as well.
+    if let Some(straps) = gpu.straps
+        && [
+            machine.read(Register::Strap0).map_err(fail)?,
+            machine.read(Register::Strap1).map_err(fail)?,
+        ] != straps
+    {
+        return Err(fail("live registers differ from diagnostic"));
+    }
+    let reserved = plan.reserved();
+    machine.reserve(reserved).map_err(fail)?;
+    match transact(machine, plan, &mut saved) {
         Ok(measured_bytes) => Ok(Applied {
             saved,
             destination: plan.destination,
+            reserved,
             measured_bytes,
         }),
         Err(reason) => Err(Failure {
             reason,
-            rollback_failed: restore(machine, saved, plan.destination).is_err(),
+            rollback_failed: restore(machine, &saved, plan.destination, reserved).is_err(),
         }),
     }
 }
 
+/// Every write of `apply`. `saved.straps` is set once the straps have been read, which
+/// tells `restore` whether there is anything to put back in them.
+fn transact(
+    machine: &mut impl Machine,
+    plan: &Plan,
+    saved: &mut Saved,
+) -> Result<u64, &'static str> {
+    write_checked(machine, Register::Command, saved.command & !6)?;
+    // Nearest the root first, so that no bridge forwards an address its parent does not.
+    for bridge in &plan.bridges {
+        widen(machine, bridge)?;
+    }
+    write_checked(
+        machine,
+        Register::Bar1High,
+        (plan.destination.start >> 32) as u32,
+    )?;
+    write_checked(
+        machine,
+        Register::Bar1Low,
+        plan.destination.start as u32 | (saved.low & 15),
+    )?;
+    // BAR0 must decode while reading and programming straps. BAR1 already points into an
+    // exclusively reserved, non-overlapping destination; DMA remains disabled.
+    write_checked(machine, Register::Command, (saved.command & !4) | 2)?;
+    let straps = [
+        machine.read(Register::Strap0)?,
+        machine.read(Register::Strap1)?,
+    ];
+    // All ones is what a read returns when nothing answers at BAR0.
+    if straps.contains(&u32::MAX) {
+        return Err("BAR0 does not answer with decoding on");
+    }
+    saved.straps = Some(straps);
+    let selector = plan.size.trailing_zeros() as u8 - 26;
+    let change = nvstraps_core::straps::plan_bar1_straps(straps[0], straps[1], selector)
+        .map_err(|_| "invalid strap size")?;
+    if let Some(s) = change.set0 {
+        write_checked(machine, Register::Strap0, s.register_value)?;
+    }
+    if let Some(s) = change.set1 {
+        write_checked(machine, Register::Strap1, s.register_value)?;
+    }
+    write_checked(machine, Register::Command, saved.command & !6)?;
+    let size = machine.aperture()?;
+    if size != plan.size {
+        return Err("hardware aperture readback mismatch");
+    }
+    write_checked(
+        machine,
+        Register::Bar1High,
+        (plan.destination.start >> 32) as u32,
+    )?;
+    write_checked(
+        machine,
+        Register::Bar1Low,
+        plan.destination.start as u32 | (saved.low & 15),
+    )?;
+    write_checked(machine, Register::Command, saved.command & !4)?;
+    Ok(size)
+}
+
+/// Undoes `apply`, whether it finished or stopped at any write. `destination` is where
+/// BAR1 was placed and `reserved` what was taken from the firmware for it.
 pub fn restore(
     machine: &mut impl Machine,
-    saved: Saved,
+    saved: &Saved,
+    destination: Span,
     reserved: Span,
 ) -> Result<(), &'static str> {
     // Never restore the old address while the enlarged aperture still decodes there.
     // If quiescing or restoring straps fails, retain the reservation and stop.
     write_checked(machine, Register::Command, saved.command & !6)?;
-    write_checked(machine, Register::Bar1High, (reserved.start >> 32) as u32)?;
+    write_checked(
+        machine,
+        Register::Bar1High,
+        (destination.start >> 32) as u32,
+    )?;
     write_checked(
         machine,
         Register::Bar1Low,
-        reserved.start as u32 | (saved.low & 15),
+        destination.start as u32 | (saved.low & 15),
     )?;
-    write_checked(machine, Register::Command, (saved.command & !4) | 2)?;
-    write_checked(machine, Register::Strap0, saved.straps[0])?;
-    write_checked(machine, Register::Strap1, saved.straps[1])?;
-    write_checked(machine, Register::Command, saved.command & !6)?;
+    if let Some(straps) = saved.straps {
+        write_checked(machine, Register::Command, (saved.command & !4) | 2)?;
+        write_checked(machine, Register::Strap0, straps[0])?;
+        write_checked(machine, Register::Strap1, straps[1])?;
+        write_checked(machine, Register::Command, saved.command & !6)?;
+    }
     write_checked(machine, Register::Bar1High, saved.high)?;
     write_checked(machine, Register::Bar1Low, saved.low)?;
     write_checked(machine, Register::Command, saved.command)?;
+    // BAR1 is back inside the original ranges. Farthest from the root first, so that again
+    // no bridge forwards an address its parent does not.
+    for (bridge, window) in saved.bridges.iter().rev() {
+        narrow(machine, *bridge, *window)?;
+    }
     machine.release(reserved)
+}
+
+fn read_window(machine: &mut impl Machine, bridge: Slot) -> Result<BridgeWindow, &'static str> {
+    Ok([
+        machine.bridge_read(bridge, BridgeRegister::Window)?,
+        machine.bridge_read(bridge, BridgeRegister::BaseUpper)?,
+        machine.bridge_read(bridge, BridgeRegister::LimitUpper)?,
+    ])
+}
+
+fn bridge_write_checked(
+    machine: &mut impl Machine,
+    bridge: Slot,
+    register: BridgeRegister,
+    value: u32,
+) -> Result<(), &'static str> {
+    machine.bridge_write(bridge, register, value)?;
+    if machine.bridge_read(bridge, register)? != value {
+        return Err("bridge register write readback mismatch");
+    }
+    Ok(())
+}
+
+/// Enlarges a bridge's range. The upper halves go first: with the old low halves they give
+/// a base no higher and a limit no lower than before, so the bridge forwards everything it
+/// forwarded at every step, and the devices behind it stay reachable.
+pub fn widen(machine: &mut impl Machine, bridge: &BridgeRange) -> Result<(), &'static str> {
+    let [window, base, limit] = bridge_window(bridge.prefetch);
+    bridge_write_checked(machine, bridge.slot, BridgeRegister::BaseUpper, base)?;
+    bridge_write_checked(machine, bridge.slot, BridgeRegister::LimitUpper, limit)?;
+    bridge_write_checked(machine, bridge.slot, BridgeRegister::Window, window)
+}
+
+/// Returns a bridge's range to `original`. The low halves go first, for the same reason
+/// `widen` writes them last: every step forwards at least the original range.
+pub fn narrow(
+    machine: &mut impl Machine,
+    bridge: Slot,
+    original: BridgeWindow,
+) -> Result<(), &'static str> {
+    let [window, base, limit] = original;
+    bridge_write_checked(machine, bridge, BridgeRegister::Window, window)?;
+    bridge_write_checked(machine, bridge, BridgeRegister::BaseUpper, base)?;
+    bridge_write_checked(machine, bridge, BridgeRegister::LimitUpper, limit)
 }
 
 fn write_checked(m: &mut impl Machine, r: Register, value: u32) -> Result<(), &'static str> {

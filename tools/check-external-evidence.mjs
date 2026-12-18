@@ -11,6 +11,9 @@ if (mode === "diagnostic") {
   // The physical report comes from the real census code on OVMF, the one firmware CI can run it on.
   assert.deepEqual(value.errors, []);
   assert.match(value.machine, expected === "physical" ? /^smbios-sha256:[0-9a-f]{64}$/ : /./);
+  // Both censuses run on the test machine, whose root port is a bridge with 64-bit range registers.
+  const port = value.devices.find((device) => device.vendor === 0x1b36 && device.bridge);
+  assert(port?.bridge.prefetch && port.bridge.prefetchWide, "diagnostic did not read the root port's 64-bit prefetchable range");
   if (expected === "physical") {
     // The test machine's megasas-gen2 (1000:0079): an I/O BAR, then 64-bit BARs in registers 1-2 and 3-4.
     const raid = value.devices.find((device) => device.vendor === 0x1000 && device.product === 0x79);
@@ -21,12 +24,24 @@ if (mode === "diagnostic") {
       assert.equal(BigInt(bar.span.start) & 0xffffffffn, address, `BAR ${bar.index} starts where its register says`);
     }
   }
+} else if (mode === "plan") {
+  const plan = JSON.parse(text);
+  assert.equal(plan.bridges.length, 1, "the plan must extend the root port's range");
+  const [bridge] = plan.bridges;
+  assert(bridge.prefetch.start <= plan.destination.start && plan.destination.end <= bridge.prefetch.end, "the extended range must hold the destination");
 } else if (mode === "success") {
+  const range = (pattern) => text.match(new RegExp(`${pattern} (0x[0-9a-f]+\\.\\.0x[0-9a-f]+)`))?.[1];
+  const [before, applied, restored] = ["before", "applied", "restored"].map((moment) => range(`EXTERNAL-MODEL: bridge ${moment}`));
+  const planned = range("EXTERNAL-LOADER: bridge \\S+ forwards");
+  assert(before && planned, "the loader did not report the bridge it extended");
+  assert.equal(applied, planned, "the bridge's registers must hold the planned range");
+  assert.notEqual(applied, before);
+  assert.equal(restored, before, "the bridge's registers must return to their first values");
   for (const marker of ["aperture readback=8589934592", "EXTERNAL-HANDOFF: real LoadImage/StartImage reached successor", "restored=Ok(())", "EXTERNAL-MODEL: shared executor and chainload PASS"]) assert(text.includes(marker), `missing: ${marker}`);
   assert(!text.includes("panic; halted"));
 } else if (mode === "rejection") {
   assert(text.includes(expected), `missing rejection: ${expected}`);
   assert(!text.includes("aperture readback="), "rejected plan reached mutation success");
   assert(!text.includes("EXTERNAL-HANDOFF:"), "rejected plan reached successor");
-} else throw new Error("expected diagnostic, success or rejection mode");
+} else throw new Error("expected diagnostic, plan, success or rejection mode");
 console.log(`External EFI evidence passed: ${mode}`);

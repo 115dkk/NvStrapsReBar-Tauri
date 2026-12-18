@@ -145,9 +145,23 @@ pub fn write_diagnostic_stage(
     )
 }
 
+/// What `read_report` answers for a report from a diagnostic older than this program.
+pub const OUTDATED_REPORT: &str = "outdated diagnostic report";
+
 pub fn read_report(root: &Path) -> Result<Snapshot, String> {
     let bytes = read_required(root, REPORT, MAX_REPORT_BYTES as u64)?;
-    serde_json::from_slice(&bytes).map_err(|error| error.to_string())
+    let snapshot: Snapshot = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
+    // A plan made from such a report would not match the loader's own diagnostic at the next
+    // start, which records what the old one did not. The diagnostic has to run again.
+    if snapshot
+        .devices
+        .iter()
+        .filter_map(|device| device.bridge.as_ref())
+        .any(|bridge| bridge.prefetch_wide.is_none())
+    {
+        return Err(OUTDATED_REPORT.to_owned());
+    }
+    Ok(snapshot)
 }
 
 /// Writes a validated plan and the loader image, then records the loader stage.
@@ -720,6 +734,7 @@ mod tests {
                 path: nvstraps_external::WINDOWS_BOOT_MANAGER.to_owned(),
                 sha256: [1; 32],
             },
+            &[],
         )
         .unwrap()
     }
