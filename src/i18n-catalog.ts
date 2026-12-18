@@ -781,6 +781,7 @@ export const messages = {
         "ui.externalBlockedSecureBootLead": { en: "The program is unsigned, so the firmware will not run it with Secure Boot on. Turn off Secure Boot in BIOS setup, then check again.", ko: "아직 서명하지 않은 프로그램이라 Secure Boot가 켜져 있으면 펌웨어가 실행을 거부합니다. BIOS 설정에서 Secure Boot를 끄고 다시 확인하세요." },
         "ui.externalBlockedEspTitle": { en: "Windows Boot Manager not found", ko: "Windows Boot Manager를 찾지 못했습니다" },
         "ui.externalBlockedEspLead": { en: "The app could not find the EFI system partition containing Windows Boot Manager.", ko: "Windows Boot Manager가 있는 EFI 시스템 파티션을 찾지 못했습니다." },
+        "ui.externalBlockedEspUnreadable": { en: "The app could not read these boot entries: {entries}", ko: "읽지 못한 부트 항목이 있습니다. {entries}" },
         "ui.externalSecureBootBitLockerTitle": { en: "Have the BitLocker recovery key ready", ko: "BitLocker 복구 키를 준비하세요" },
         "ui.externalSecureBootBitLockerDetail": { en: "Turning off Secure Boot can make BitLocker ask for its recovery key at the next start.", ko: "Secure Boot를 끄면 다음 부팅에서 BitLocker 복구 키가 필요할 수 있습니다." },
         "ui.externalEnrollTitle": { en: "Add the certificate to BIOS once", ko: "BIOS에 인증서를 한 번 등록하세요" },
@@ -991,6 +992,7 @@ export type MessageParameters = {
         "ui.gamesUndoDialogDetail": { count: string };
         "ui.gamesSkippedTitle": { count: string };
         "ui.externalEnrollSaved": { file: string };
+        "ui.externalBlockedEspUnreadable": { entries: string };
         "ui.externalDiagnosticUsbLead": { key: string; drive: string };
         "ui.externalDiagnosticUsbLeadNoKey": { drive: string };
         "ui.externalBootMenuStep": { key: string; drive: string };

@@ -338,6 +338,9 @@ const Blocked = ({ ext, titleRef, onFirmwareRestart }: { ext: ExternalBootContro
                                 {status.elevated && <Check state={status.secureBoot === true ? "alert" : "done"} label={t("ui.externalCheckSecureBoot")} word={t(status.secureBoot === true ? "ui.externalWordOn" : "ui.externalWordOff")} />}
                                 {status.elevated && <Check state={status.esp.found ? "done" : "alert"} label={t("ui.externalCheckWindowsBoot")} word={t(status.esp.found ? "ui.externalWordFound" : "ui.checkWordNotFound")} />}
                         </ul>
+                        {first === "noEsp" && !status.esp.found && status.esp.unreadableEntries?.length
+                                ? <p className="nv-supporting">{t("ui.externalBlockedEspUnreadable", { entries: status.esp.unreadableEntries.join("; ") })}</p>
+                                : null}
                         {first === "secureBoot" && status.bitLocker !== "off" && <Caution title={t("ui.externalSecureBootBitLockerTitle")}>{t("ui.externalSecureBootBitLockerDetail")}</Caution>}
                 </Frame>
         );

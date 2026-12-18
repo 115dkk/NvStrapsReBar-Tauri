@@ -139,56 +139,81 @@ unsafe fn copy_resources(list: NonNull<u8>) -> Vec<u8> {
     }
 }
 
-/// One BAR as the firmware describes it. `raw` is the BAR register and `high` the register
-/// after it, which holds the upper address half of a 64-bit BAR.
-fn bar(io: &PciIo, index: u8, raw: u32, high: u32) -> Result<Option<Bar>, String> {
-    let wide = raw & 7 == 4;
-    // A register that holds only type bits has no address: the BAR is absent or unassigned.
-    let assigned = if raw & 1 != 0 {
-        raw & !3 != 0
-    } else {
-        raw & !15 != 0 || (wide && high != 0)
-    };
+/// What the firmware says about the BAR it numbers `number`: its range, or nothing.
+fn describe(io: &PciIo, number: u8) -> Result<Option<resource::BarRange>, String> {
     let mut buffer = ptr::null_mut();
     let mut supported = 0;
     // SAFETY: both outputs are live; on success the firmware hands over a pool allocation
     // that holds the descriptor list, released below.
-    let status = unsafe { (io.bar)(io, index, &mut supported, &mut buffer) };
-    let described = if status.is_error() {
-        Err(format!("GetBarAttributes status {:#x}", status.0))
-    } else if let Some(list) = NonNull::new(buffer) {
-        // SAFETY: list is the allocation a successful GetBarAttributes returned.
-        let bytes = unsafe { copy_resources(list) };
-        // SAFETY: the same allocation, released once.
-        unsafe { boot::free_pool(list) }.map_err(|_| "BAR descriptor release failed")?;
-        resource::bar_range(&bytes).map_err(|reason| {
-            let mut dump = String::new();
-            for byte in &bytes {
-                let _ = write!(dump, " {byte:02x}");
-            }
-            format!("{reason}:{dump}")
-        })
+    let status = unsafe { (io.bar)(io, number, &mut supported, &mut buffer) };
+    if status.is_error() {
+        return Err(format!("GetBarAttributes status {:#x}", status.0));
+    }
+    let Some(list) = NonNull::new(buffer) else {
+        return Ok(None);
+    };
+    // SAFETY: list is the allocation a successful GetBarAttributes returned.
+    let bytes = unsafe { copy_resources(list) };
+    // SAFETY: the same allocation, released once.
+    unsafe { boot::free_pool(list) }.map_err(|_| "BAR descriptor release failed")?;
+    resource::bar_range(&bytes).map_err(|reason| {
+        let mut dump = String::new();
+        for byte in &bytes {
+            let _ = write!(dump, " {byte:02x}");
+        }
+        format!("{reason}:{dump}")
+    })
+}
+
+/// The BAR in register `index`. `raw` is that register and `high` the one after it, which
+/// holds the upper address half of a 64-bit BAR. `ordinal` counts the BARs before this one.
+///
+/// GetBarAttributes numbers BARs, not registers: EDK II gives a 64-bit BAR one number though
+/// it takes two registers, so the two counts part after the first 64-bit BAR. The UEFI
+/// specification does not say which count is meant, so both are asked, and a range counts
+/// only when it starts at the address the register holds.
+fn bar(io: &PciIo, index: u8, ordinal: u8, raw: u32, high: u32) -> Result<Option<Bar>, String> {
+    let wide = raw & 7 == 4;
+    let memory = raw & 1 == 0;
+    let address = if memory {
+        u64::from(high) << 32 | u64::from(raw & !15)
     } else {
-        Ok(None)
+        u64::from(raw & !3)
     };
-    let range = match described {
-        Ok(Some(range)) => range,
-        // Firmware that has nothing to say about a BAR without an address answers in several
-        // ways: an error status, a lone End Tag, a zero-length range. All mean there is no BAR.
-        Ok(None) | Err(_) if !assigned => return Ok(None),
-        Ok(None) => return Err(format!("BAR {index} raw {raw:#010x}: no range described")),
-        Err(reason) => return Err(format!("BAR {index} raw {raw:#010x}: {reason}")),
-    };
-    let span = Span::from_size(range.base, range.len)
-        .ok_or_else(|| format!("BAR {index} raw {raw:#010x}: invalid BAR extent"))?;
-    Ok(Some(Bar {
-        index,
-        span,
-        memory: range.memory,
-        prefetchable: raw & 9 == 8,
-        width64: wide,
-        raw_low: raw,
-    }))
+    // A register that holds only type bits has no address: the BAR is absent or unassigned.
+    if address == 0 {
+        return Ok(None);
+    }
+    let mut answers = String::new();
+    let numbers = [ordinal, index];
+    for &number in &numbers[..if ordinal == index { 1 } else { 2 }] {
+        match describe(io, number) {
+            Ok(Some(range)) if range.base == address && range.memory == memory => {
+                let span = Span::from_size(range.base, range.len)
+                    .ok_or_else(|| format!("BAR {index} raw {raw:#010x}: invalid BAR extent"))?;
+                return Ok(Some(Bar {
+                    index,
+                    span,
+                    memory,
+                    prefetchable: raw & 9 == 8,
+                    width64: wide,
+                    raw_low: raw,
+                }));
+            }
+            Ok(Some(range)) => {
+                let _ = write!(answers, "; number {number} starts at {:#x}", range.base);
+            }
+            Ok(None) => {
+                let _ = write!(answers, "; number {number} is empty");
+            }
+            Err(reason) => {
+                let _ = write!(answers, "; number {number}: {reason}");
+            }
+        }
+    }
+    Err(format!(
+        "BAR {index} raw {raw:#010x}: firmware describes no range at {address:#x}{answers}"
+    ))
 }
 fn drivers(handle: Handle) -> Result<u32, &'static str> {
     let mut entries = ptr::null();
@@ -555,7 +580,7 @@ fn read_device(
     let command = cfg(io, 4)? as u16;
     let mut bars = Vec::new();
     let count = if header == 1 { 2 } else { 6 };
-    let mut index = 0;
+    let (mut index, mut ordinal) = (0, 0);
     while index < count {
         let raw = cfg(io, 0x10 + u32::from(index) * 4)?;
         // A 64-bit BAR takes two registers whether or not the firmware describes it.
@@ -565,8 +590,9 @@ fn read_device(
         } else {
             0
         };
-        bars.extend(bar(io, index, raw, high)?);
+        bars.extend(bar(io, index, ordinal, raw, high)?);
         index += if pair { 2 } else { 1 };
+        ordinal += 1;
     }
     let bridge = if header == 1 {
         let buses = cfg(io, 0x18)?;

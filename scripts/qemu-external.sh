@@ -26,9 +26,12 @@ run_vm() {
   cp -- "${VARS}" "${RUN}/${label}.vars.fd"
   local result=0
   # QEMU has no baseboard record of its own, and the machine identity needs one.
+  # megasas-gen2 has a 64-bit BAR in registers 1-2 and another in 3-4, the layout on which
+  # a BAR's register number and the number the firmware knows it by are no longer the same.
   timeout --signal=TERM "${3:-75}s" qemu-system-x86_64 \
     -machine q35,accel=tcg -m 512 \
     -smbios type=2,manufacturer=NvStrapsReBar,product=qemu-external \
+    -device megasas-gen2 \
     -drive "if=pflash,format=raw,unit=0,readonly=on,file=${CODE}" \
     -drive "if=pflash,format=raw,unit=1,file=${RUN}/${label}.vars.fd" \
     -drive "format=raw,file=${disk}" \
