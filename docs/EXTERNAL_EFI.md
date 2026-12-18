@@ -101,6 +101,9 @@ successor returns, puts BAR1 and then every bridge register back.
 
 Memory decoding may be off at startup or after a driver detaches. The loader turns on BAR0 decoding
 before it reads the straps, stops if nothing answers and restores the previous decoding setting.
+A strap write is checked on the BAR1 size field alone, since the other bits need not read back as
+written; measuring BAR1 afterwards is what shows that the size took effect. When a register does
+not hold a value, `last-error.txt` names the register, the value written and the value read.
 
 Not known yet: whether a physical host bridge forwards every address its `_CRS` declares, and
 whether Windows keeps the extended bridge range as it finds it. Both need a board.

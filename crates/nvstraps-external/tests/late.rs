@@ -386,6 +386,8 @@ struct Fake {
     /// A bridge and a range it must forward after every single write.
     watch: Option<(Slot, Span)>,
     dead_bar0: bool,
+    /// Bits of a strap register that no write changes.
+    strap_keeps: u32,
     reserved: bool,
     writes: usize,
     fail: Option<usize>,
@@ -413,6 +415,7 @@ impl Fake {
             bridge_writes: Vec::new(),
             watch: None,
             dead_bar0: false,
+            strap_keeps: 0,
             on_detach: |_| Ok(()),
             detaches: 0,
             attaches: 0,
@@ -473,7 +476,11 @@ impl Machine for Fake {
         if self.fail == Some(self.writes) || (self.fail_restore && self.writes >= 5) {
             return Err("injected write failure");
         }
-        self.regs[index(r)] = v;
+        let keeps = match r {
+            Register::Strap0 | Register::Strap1 => self.strap_keeps,
+            _ => 0,
+        };
+        self.regs[index(r)] = (self.regs[index(r)] & keeps) | (v & !keeps);
         Ok(())
     }
     fn aperture(&mut self) -> Result<u64, &'static str> {
@@ -590,6 +597,40 @@ fn a_machine_that_changes_during_detach_gets_its_driver_back_without_a_write() {
         assert_eq!((m.detaches, m.attaches, m.writes), (1, 1, 0));
         assert!(!m.reserved);
     }
+}
+
+#[test]
+fn a_strap_register_that_does_not_show_the_override_bit_is_still_programmed() {
+    let mut m = Fake::new();
+    // As on the RTX 2060 Super of #88, whose straps read 0x00400080 and 0x02013000.
+    m.strap_keeps = 0x8000_0000;
+    m.regs[3] &= !m.strap_keeps;
+    m.regs[4] &= !m.strap_keeps;
+    if let Some(straps) = &mut m.source.devices[0].straps {
+        *straps = [m.regs[3], m.regs[4]];
+    }
+    let p = plan(&m.source);
+    let applied = apply(&mut m, &p).unwrap();
+    assert_eq!(applied.measured_bytes, 8 << 30);
+}
+
+#[test]
+fn a_strap_register_that_does_not_take_the_size_stops_and_names_itself() {
+    let mut m = Fake::new();
+    let old = m.regs;
+    m.strap_keeps = 0x0000_c000 | 0x0070_0000;
+    let p = plan(&m.source);
+    let error = apply(&mut m, &p).unwrap_err();
+    assert_eq!(error.reason, "strap register did not take the BAR1 size");
+    assert!(!error.rollback_failed);
+    let mismatch = error.mismatch.unwrap();
+    assert!(matches!(
+        mismatch.register,
+        Register::Strap0 | Register::Strap1
+    ));
+    assert_ne!(mismatch.read, mismatch.wrote);
+    assert_eq!(m.regs, old);
+    assert!(!m.reserved);
 }
 
 #[test]

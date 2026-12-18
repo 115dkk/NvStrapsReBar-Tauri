@@ -141,7 +141,7 @@ fn save_replace(path: &str, bytes: &[u8]) -> Result<(), &'static str> {
     write_new(path, bytes)
 }
 
-fn write_last_error(program: &str, reason: &'static str) {
+fn write_last_error(program: &str, reason: &str) {
     let contents = format!("schema=1\nprogram={program}\nreason={reason}\n");
     let _ = save_replace(LAST_ERROR, contents.as_bytes());
 }
@@ -266,13 +266,13 @@ fn undo(machine: &mut impl Machine, applied: &execute::Applied) -> Result<(), &'
     Ok(())
 }
 
-fn run() -> Result<(), &'static str> {
+fn run() -> Result<(), String> {
     let bytes = read_file(own_device()?, PLAN, MAX_REPORT_BYTES)?;
     let plan: Plan = serde_json::from_slice(&bytes).map_err(|_| "invalid plan JSON")?;
     #[cfg(not(feature = "qemu-model"))]
     let mut machine = {
         if plan.source.environment != Environment::Physical {
-            return Err("test plan rejected by production loader");
+            return Err("test plan rejected by production loader".into());
         }
         crate::native::NativeMachine::new(&plan)?
     };
@@ -309,7 +309,14 @@ fn run() -> Result<(), &'static str> {
             if error.rollback_failed {
                 halt_failed_restore();
             }
-            return Err(error.reason);
+            // The register and both values, for whoever reads last-error.txt.
+            return Err(match error.mismatch {
+                Some(mismatch) => format!(
+                    "{}: {:?} wrote {:#010x} read {:#010x}",
+                    error.reason, mismatch.register, mismatch.wrote, mismatch.read
+                ),
+                None => error.reason.into(),
+            });
         }
     };
     if applied.detached {
@@ -362,7 +369,7 @@ fn run() -> Result<(), &'static str> {
         if rollback.is_err() {
             halt_failed_restore();
         }
-        return Err(error);
+        return Err(error.into());
     }
     let result = boot::start_image(next);
     // A successor normally never returns. Returning to firmware must undo our
@@ -386,7 +393,7 @@ fn run() -> Result<(), &'static str> {
             uefi::runtime::reset(uefi::runtime::ResetType::SHUTDOWN, Status::SUCCESS, None);
         }
     }
-    Err("successor returned instead of booting")
+    Err("successor returned instead of booting".into())
 }
 
 pub fn loader() -> Status {
@@ -396,7 +403,7 @@ pub fn loader() -> Status {
     match run() {
         Ok(()) => Status::SUCCESS,
         Err(error) => {
-            write_last_error("loader", error);
+            write_last_error("loader", &error);
             uefi::println!("EXTERNAL-LOADER: stopped: {error}");
             boot::stall(Duration::from_secs(5));
             Status::ABORTED
