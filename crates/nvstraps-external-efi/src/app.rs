@@ -321,6 +321,12 @@ fn run() -> Result<(), String> {
                     mismatch.register, mismatch.wrote, mismatch.read
                 );
             }
+            if let Some(offered) = error.offered {
+                let _ = write!(reason, ": Resizable BAR offers {offered:#x}");
+            }
+            if let Some([wrote, read]) = error.control {
+                let _ = write!(reason, ": control wrote {wrote:#010x} read {read:#010x}");
+            }
             return Err(reason);
         }
     };
@@ -333,6 +339,11 @@ fn run() -> Result<(), String> {
         uefi::println!("EXTERNAL-LOADER: firmware drivers on the target: {before} before, 0 after");
     }
     clear_last_error();
+    let [old, new] = applied.control;
+    uefi::println!(
+        "EXTERNAL-LOADER: Resizable BAR offers {:#x}; control {old:#010x} -> {new:#010x}",
+        applied.offered
+    );
     uefi::println!(
         "EXTERNAL-LOADER: aperture readback={} base={:#x}",
         applied.measured_bytes,

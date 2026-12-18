@@ -1,5 +1,6 @@
 use crate::{BridgeRange, Plan, Slot, Snapshot, Span, validate_plan};
 use alloc::vec::Vec;
+use nvstraps_core::{pci, straps};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Register {
@@ -8,6 +9,9 @@ pub enum Register {
     Bar1High,
     Strap0,
     Strap1,
+    /// BAR1's read-only Resizable BAR capability register.
+    RebarSizes,
+    RebarControl,
 }
 
 /// The registers of a PCI-to-PCI bridge that hold its prefetchable range.
@@ -77,6 +81,8 @@ pub struct Saved {
     pub high: u32,
     /// The straps as they were, once the transaction has read them.
     pub straps: Option<[u32; 2]>,
+    /// BAR1's original Resizable BAR control register, once read.
+    pub rebar: Option<u32>,
     /// The original range registers of every bridge the plan enlarges, in the plan's order.
     pub bridges: Vec<(Slot, BridgeWindow)>,
 }
@@ -87,6 +93,9 @@ pub struct Applied {
     /// What `Machine::reserve` was given, and what `restore` releases.
     pub reserved: Span,
     pub measured_bytes: u64,
+    pub offered: u32,
+    /// The original control and the value written to select the planned size.
+    pub control: [u32; 2],
     /// Reconnect the target's firmware drivers only after a successful restore.
     pub detached: bool,
 }
@@ -102,10 +111,14 @@ pub struct Failure {
     pub reason: &'static str,
     pub rollback_failed: bool,
     /// A write the register did not hold: the one `reason` is about, or a strap write that
-    /// preceded a wrong BAR1 size.
+    /// preceded a failure to select the planned size.
     pub mismatch: Option<Mismatch>,
     /// The BAR1 size measured, when it was not the planned one.
     pub measured: Option<u64>,
+    /// The possible-sizes mask after programming the straps.
+    pub offered: Option<u32>,
+    /// The control written and its readback after a wrong measurement.
+    pub control: Option<[u32; 2]>,
 }
 
 fn fail(reason: &'static str) -> Failure {
@@ -114,6 +127,8 @@ fn fail(reason: &'static str) -> Failure {
         rollback_failed: false,
         mismatch: None,
         measured: None,
+        offered: None,
+        control: None,
     }
 }
 
@@ -122,6 +137,8 @@ struct Stop {
     reason: &'static str,
     mismatch: Option<Mismatch>,
     measured: Option<u64>,
+    offered: Option<u32>,
+    control: Option<[u32; 2]>,
 }
 impl From<&'static str> for Stop {
     fn from(reason: &'static str) -> Self {
@@ -129,6 +146,8 @@ impl From<&'static str> for Stop {
             reason,
             mismatch: None,
             measured: None,
+            offered: None,
+            control: None,
         }
     }
 }
@@ -196,6 +215,7 @@ fn apply_unbound(
         low: machine.read(Register::Bar1Low).map_err(fail)?,
         high: machine.read(Register::Bar1High).map_err(fail)?,
         straps: None,
+        rebar: None,
         bridges,
     };
     let gpu = &current.devices[target];
@@ -222,11 +242,13 @@ fn apply_unbound(
     let reserved = plan.reserved();
     machine.reserve(reserved).map_err(fail)?;
     match transact(machine, plan, &mut saved) {
-        Ok(measured_bytes) => Ok(Applied {
+        Ok((measured_bytes, offered, control)) => Ok(Applied {
             saved,
             destination: plan.destination,
             reserved,
             measured_bytes,
+            offered,
+            control,
             detached,
         }),
         Err(stop) => Err(Failure {
@@ -234,13 +256,19 @@ fn apply_unbound(
             rollback_failed: restore(machine, &saved, plan.destination, reserved).is_err(),
             mismatch: stop.mismatch,
             measured: stop.measured,
+            offered: stop.offered,
+            control: stop.control,
         }),
     }
 }
 
-/// Every write of `apply`. `saved.straps` is set once the straps have been read, which
-/// tells `restore` whether there is anything to put back in them.
-fn transact(machine: &mut impl Machine, plan: &Plan, saved: &mut Saved) -> Result<u64, Stop> {
+/// Every write of `apply`. Save the straps and BAR1 control as soon as each is read so
+/// `restore` knows which registers to put back even if the next write fails.
+fn transact(
+    machine: &mut impl Machine,
+    plan: &Plan,
+    saved: &mut Saved,
+) -> Result<(u64, u32, [u32; 2]), Stop> {
     write_checked(machine, Register::Command, saved.command & !6)?;
     // Nearest the root first, so that no bridge forwards an address its parent does not.
     for bridge in &plan.bridges {
@@ -269,7 +297,7 @@ fn transact(machine: &mut impl Machine, plan: &Plan, saved: &mut Saved) -> Resul
     }
     saved.straps = Some(straps);
     let selector = plan.size.trailing_zeros() as u8 - 26;
-    let change = nvstraps_core::straps::plan_bar1_straps(straps[0], straps[1], selector)
+    let change = straps::plan_bar1_straps(straps[0], straps[1], selector)
         .map_err(|_| "invalid strap size")?;
     // What a strap register reads back as is the hardware's business, the override bit
     // above all. The measurement below decides whether the size took effect; a register
@@ -282,12 +310,30 @@ fn transact(machine: &mut impl Machine, plan: &Plan, saved: &mut Saved) -> Resul
         unheld = unheld.or(write_strap(machine, Register::Strap1, s)?);
     }
     write_checked(machine, Register::Command, saved.command & !6)?;
+    let control = machine
+        .read(Register::RebarControl)
+        .map_err(|reason| Stop {
+            mismatch: unheld,
+            ..Stop::from(reason)
+        })?;
+    saved.rebar = Some(control);
+    let offered = pci::rebar_possible_sizes(machine.read(Register::RebarSizes)?);
+    // The straps change the sizes on offer. Select the size even on cards that do not
+    // advertise it, and trust the BAR mask rather than the control's readback.
+    let size_bit = straps::bar1_rebar_size_bit(selector).ok_or("invalid strap size")?;
+    let selected = pci::with_rebar_size(control, size_bit);
+    machine.write(Register::RebarControl, selected)?;
     let size = machine.aperture()?;
     if size != plan.size {
         return Err(Stop {
             reason: "hardware aperture readback mismatch",
             mismatch: unheld,
             measured: Some(size),
+            offered: Some(offered),
+            control: machine
+                .read(Register::RebarControl)
+                .ok()
+                .map(|read| [selected, read]),
         });
     }
     write_checked(
@@ -301,7 +347,7 @@ fn transact(machine: &mut impl Machine, plan: &Plan, saved: &mut Saved) -> Resul
         plan.destination.start as u32 | (saved.low & 15),
     )?;
     write_checked(machine, Register::Command, saved.command & !4)?;
-    Ok(size)
+    Ok((size, offered, [control, selected]))
 }
 
 /// Undoes `apply`, whether it finished or stopped at any write. `destination` is where
@@ -327,6 +373,9 @@ pub fn restore(
         destination.start as u32 | (saved.low & 15),
     )
     .map_err(|stop| stop.reason)?;
+    if let Some(control) = saved.rebar {
+        write_checked(machine, Register::RebarControl, control).map_err(|stop| stop.reason)?;
+    }
     if let Some(straps) = saved.straps {
         write_checked(machine, Register::Command, (saved.command & !4) | 2)
             .map_err(|stop| stop.reason)?;
@@ -395,13 +444,12 @@ fn write_checked(m: &mut impl Machine, r: Register, value: u32) -> Result<(), St
     let read = m.read(r)?;
     if read != value {
         return Err(Stop {
-            reason: "register write readback mismatch",
             mismatch: Some(Mismatch {
                 register: r,
                 wrote: value,
                 read,
             }),
-            measured: None,
+            ..Stop::from("register write readback mismatch")
         });
     }
     Ok(())

@@ -119,7 +119,7 @@ cp -- "${RUN}/package/manifest.json" "${RUN}/logs/package-manifest.json"
 printf '%s\n' \
   'PASS: disk-loaded native diagnostic on unmodified OVMF' \
   'PASS: diagnostic -> host plan -> immutable package -> EFI loader -> actual successor LoadImage/StartImage' \
-  'PASS: shared transaction resized a synthetic Turing register model to 8 GiB and restored it on successor return' \
+  'PASS: the loader selected 8 GiB through Resizable BAR on the synthetic GPU, measured it and restored it on successor return' \
   'PASS: the plan extended a real bridge range on OVMF; the registers held it and returned to their first values' \
   'PASS: OVMF detached the EHCI driver and connected it again after restoration' \
   'PASS: production loader rejects synthetic plans; altered successor rejected before mutation' \

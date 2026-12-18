@@ -27,8 +27,8 @@ Both modes go through the same steps:
 2. **Try.** In Windows the app plans BAR1's new place for the chosen GPU and size, pins Windows Boot
    Manager by SHA-256, and writes `NvStrapsLoader.efi` with the plan. At the next start the loader
    compares a fresh diagnostic with the plan, reserves the destination, extends the bridges above
-   the GPU to it when they do not reach it, moves BAR1, programs the straps, verifies the readback,
-   writes a receipt, and starts Windows Boot Manager with `LoadImage`/`StartImage`. The app then
+   the GPU to it when they do not reach it, moves BAR1, selects the new size and measures BAR1.
+   It writes a receipt and starts Windows Boot Manager with `LoadImage`/`StartImage`. The app then
    shows the size Windows sees.
 3. **Every start** (install mode only). After a good try the loader goes first in `BootOrder`.
    Windows Boot Manager stays next, so when the loader refuses or fails it returns to the firmware
@@ -101,10 +101,13 @@ successor returns, puts BAR1 and then every bridge register back.
 
 Memory decoding may be off at startup or after a driver detaches. The loader turns on BAR0 decoding
 before it reads the straps, stops if nothing answers and restores the previous decoding setting.
-What a strap register reads back after a write does not stop the loader: measuring BAR1 afterwards
-is what shows whether the size took effect. When a register does not hold a value, or BAR1 measures
-another size, `last-error.txt` names the register, the value written, the value read and the size
-measured.
+The straps make the card offer larger sizes. The loader selects the planned size in the PCI Express
+Resizable BAR capability and measures BAR1 to see whether it took effect. If it undoes the change,
+it restores the control register along with the straps, BAR1 and the bridge registers.
+
+A different strap readback alone does not stop the loader. If BAR1 measures the wrong size,
+`last-error.txt` records the measurement, any strap mismatch, the sizes on offer and the control
+values written and read back.
 
 Not known yet: whether a physical host bridge forwards every address its `_CRS` declares, and
 whether Windows keeps the extended bridge range as it finds it. Both need a board.
@@ -204,8 +207,9 @@ layout covers the injection.
   device whose BARs follow a 64-bit BAR, and a root port with a 64-bit prefetchable range); a
   debug-only GPU model, invented behind that real root port on the real census, feeds the real host
   planner and packager. The loader detaches a real EHCI driver on behalf of the model GPU, extends
-  the root port's range in its real registers, measures 8 GiB from the strap fields and starts a
-  successor with real `LoadImage`/`StartImage`. When the successor returns, the root port's registers
+  the root port's range in its real registers, selects 8 GiB in the model's Resizable BAR control
+  register, measures BAR1 and starts a successor with real `LoadImage`/`StartImage`.
+  When the successor returns, the root port's registers
   must read as they did before and the driver must be connected again. The production loader rejects
   synthetic plans. The test also checks that a changed successor stops the loader before any write
   and that a failed restore halts it before firmware fallback. The original OVMF hash stays unchanged,

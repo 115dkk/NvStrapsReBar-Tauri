@@ -5,6 +5,7 @@ use core::{
     ptr::{self, NonNull},
     slice,
 };
+use nvstraps_core::{pci, straps::BAR1_INDEX};
 use nvstraps_external::{
     execute::{BridgeRegister, Machine, Register},
     *,
@@ -714,6 +715,7 @@ pub struct NativeMachine {
     slot: Slot,
     handle: Handle,
     bridges: Bridges,
+    rebar: Option<u16>,
 }
 impl NativeMachine {
     pub fn new(plan: &Plan) -> Result<Self, &'static str> {
@@ -728,6 +730,7 @@ impl NativeMachine {
                     slot,
                     handle,
                     bridges,
+                    rebar: None,
                 });
             }
         }
@@ -735,6 +738,46 @@ impl NativeMachine {
     }
     pub(crate) fn driver_count(&self) -> Result<u32, &'static str> {
         drivers(self.handle)
+    }
+    /// Find BAR1 only after programming the straps. Keep its entry for restoration.
+    fn rebar_offset(&mut self, io: &mut PciIo, register: u16) -> Result<u32, &'static str> {
+        if let Some(entry) = self.rebar {
+            return Ok(u32::from(entry + register));
+        }
+        let mut offset = pci::EXTENDED_CAPABILITY_BASE;
+        // Bound the walk even if the list loops back on itself.
+        for _ in 0..(pci::EXTENDED_CONFIG_SPACE_SIZE - pci::EXTENDED_CAPABILITY_BASE) / 8 {
+            let header = cfg(io, u32::from(offset))?;
+            if header == 0 || header == u32::MAX {
+                break;
+            }
+            if pci::extended_capability_id(header) == pci::RESIZABLE_BAR_CAPABILITY_ID {
+                let first = offset + pci::REBAR_CONTROL_OFFSET;
+                if first >= pci::EXTENDED_CONFIG_SPACE_SIZE {
+                    break;
+                }
+                let mut control = cfg(io, u32::from(first))?;
+                for index in 0..pci::rebar_bar_count(control) {
+                    let entry = offset + u16::from(index) * 8;
+                    if entry + pci::REBAR_CONTROL_OFFSET >= pci::EXTENDED_CONFIG_SPACE_SIZE {
+                        break;
+                    }
+                    if index != 0 {
+                        control = cfg(io, u32::from(entry + pci::REBAR_CONTROL_OFFSET))?;
+                    }
+                    if pci::rebar_bar_index(control) == BAR1_INDEX {
+                        self.rebar = Some(entry);
+                        return Ok(u32::from(entry + register));
+                    }
+                }
+                break;
+            }
+            offset = pci::next_extended_capability(header);
+            if offset < pci::EXTENDED_CAPABILITY_BASE {
+                break;
+            }
+        }
+        Err("the GPU has no Resizable BAR capability for BAR1")
     }
 }
 impl Machine for NativeMachine {
@@ -795,6 +838,14 @@ impl Machine for NativeMachine {
             Register::Bar1High => cfg(io, 0x18),
             Register::Strap0 => strap(io, 0x101000),
             Register::Strap1 => strap(io, 0x10100c),
+            Register::RebarSizes => {
+                let offset = self.rebar_offset(io, pci::REBAR_CAPABILITY_OFFSET)?;
+                cfg(io, offset)
+            }
+            Register::RebarControl => {
+                let offset = self.rebar_offset(io, pci::REBAR_CONTROL_OFFSET)?;
+                cfg(io, offset)
+            }
         }
     }
     fn write(&mut self, r: Register, value: u32) -> Result<(), &'static str> {
@@ -803,6 +854,11 @@ impl Machine for NativeMachine {
             Register::Command => cfg_write(io, 4, value, 1),
             Register::Bar1Low => cfg_write(io, 0x14, value, 2),
             Register::Bar1High => cfg_write(io, 0x18, value, 2),
+            Register::RebarSizes => Err("Resizable BAR sizes are read-only"),
+            Register::RebarControl => {
+                let offset = self.rebar_offset(io, pci::REBAR_CONTROL_OFFSET)?;
+                cfg_write(io, offset, value, 2)
+            }
             Register::Strap0 | Register::Strap1 => {
                 let offset = if r == Register::Strap0 {
                     0x101000

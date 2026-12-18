@@ -3,12 +3,15 @@
 //! The GPU is invented behind a real bridge, so a plan made for it changes that bridge's
 //! registers on real firmware. An EHCI controller stands in for the GPU's driver binding.
 use alloc::vec;
+use nvstraps_core::pci;
 use nvstraps_external::{
     execute::{BridgeRegister, Machine, Register},
     *,
 };
 
 use crate::native::{Bridges, NativeMachine};
+
+const BAR1: u64 = 256 << 20;
 
 struct Census {
     source: Snapshot,
@@ -18,7 +21,6 @@ struct Census {
 }
 impl Census {
     fn read() -> Result<Self, &'static str> {
-        const BAR1: u64 = 256 << 20;
         let mut source = crate::native::capture();
         source.environment = Environment::QemuModel;
         // The identity is the model's own, so a machine without the record it is taken from
@@ -106,7 +108,7 @@ impl Census {
 
 pub struct Model {
     pub source: Snapshot,
-    regs: [u32; 5],
+    regs: [u32; 6],
     hardware: NativeMachine,
     reserved: bool,
     pub fail_writes: bool,
@@ -122,6 +124,8 @@ impl Model {
                 (census.bar1 >> 32) as u32,
                 0x80008000,
                 0x80000000,
+                // One resizable BAR, index 1, initially at its firmware size.
+                pci::with_rebar_size(0x21, (BAR1 >> 20).ilog2() as u8),
             ],
             hardware: NativeMachine::open(census.stand_in, Bridges::open([census.port])?)?,
             source: census.source,
@@ -131,13 +135,15 @@ impl Model {
         })
     }
 }
-fn index(r: Register) -> usize {
+fn index(r: Register) -> Result<usize, &'static str> {
     match r {
-        Register::Command => 0,
-        Register::Bar1Low => 1,
-        Register::Bar1High => 2,
-        Register::Strap0 => 3,
-        Register::Strap1 => 4,
+        Register::Command => Ok(0),
+        Register::Bar1Low => Ok(1),
+        Register::Bar1High => Ok(2),
+        Register::Strap0 => Ok(3),
+        Register::Strap1 => Ok(4),
+        Register::RebarControl => Ok(5),
+        Register::RebarSizes => Err("Resizable BAR sizes are read-only"),
     }
 }
 impl Machine for Model {
@@ -169,21 +175,37 @@ impl Machine for Model {
         if matches!(r, Register::Strap0 | Register::Strap1) && self.regs[0] & 2 == 0 {
             return Ok(u32::MAX);
         }
-        Ok(self.regs[index(r)])
+        if r == Register::RebarSizes {
+            let part1 = (self.regs[3] >> 14) & 3;
+            let part2 = (self.regs[4] >> 20) & 7;
+            let max = if (self.regs[3] | self.regs[4]) & 0x8000_0000 != 0 {
+                part1 + part2
+            } else {
+                (BAR1 >> 26).ilog2()
+            };
+            // Bit 6 is 64 MiB; the mask starts at bit 4 of the capability register.
+            return Ok(((1 << (max + 1)) - 1) << (6 + 4));
+        }
+        Ok(self.regs[index(r)?])
     }
     fn write(&mut self, r: Register, v: u32) -> Result<(), &'static str> {
         self.writes += 1;
         if self.fail_writes && self.writes >= 3 {
             return Err("model permanent write failure");
         }
-        self.regs[index(r)] = v;
+        if r == Register::RebarControl && self.regs[0] & 6 != 0 {
+            return Err("model decoding still active");
+        }
+        self.regs[index(r)?] = v;
         Ok(())
     }
     fn aperture(&mut self) -> Result<u64, &'static str> {
         if self.regs[0] & 6 != 0 {
             return Err("model decoding still active");
         }
-        Ok((64_u64 << 20) << (((self.regs[3] >> 14) & 3) + ((self.regs[4] >> 20) & 7)))
+        let size =
+            (self.regs[5] & pci::REBAR_CONTROL_BAR_SIZE) >> pci::REBAR_CONTROL_BAR_SIZE_SHIFT;
+        Ok((1_u64 << 20) << size)
     }
     // The bridge is real, and so are these reads and writes.
     fn bridge_read(&mut self, bridge: Slot, r: BridgeRegister) -> Result<u32, &'static str> {

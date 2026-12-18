@@ -1,3 +1,4 @@
+use nvstraps_core::pci;
 use nvstraps_external::execute::*;
 use nvstraps_external::*;
 use std::collections::BTreeMap;
@@ -380,7 +381,9 @@ struct Fake {
     on_detach: OnDetach,
     detaches: usize,
     attaches: usize,
-    regs: [u32; 5],
+    regs: [u32; 6],
+    no_rebar: bool,
+    ignore_control: bool,
     bridges: BTreeMap<Slot, BridgeWindow>,
     bridge_writes: Vec<Slot>,
     /// A bridge and a range it must forward after every single write.
@@ -406,7 +409,13 @@ impl Fake {
                 (bar1.span.start >> 32) as u32,
                 0x80008000,
                 0x80000000,
+                pci::with_rebar_size(
+                    0x21,
+                    ((bar1.span.end - bar1.span.start) >> 20).ilog2() as u8,
+                ),
             ],
+            no_rebar: false,
+            ignore_control: false,
             bridges: source
                 .devices
                 .iter()
@@ -427,13 +436,15 @@ impl Fake {
         }
     }
 }
-fn index(r: Register) -> usize {
+fn index(r: Register) -> Result<usize, &'static str> {
     match r {
-        Register::Command => 0,
-        Register::Bar1Low => 1,
-        Register::Bar1High => 2,
-        Register::Strap0 => 3,
-        Register::Strap1 => 4,
+        Register::Command => Ok(0),
+        Register::Bar1Low => Ok(1),
+        Register::Bar1High => Ok(2),
+        Register::Strap0 => Ok(3),
+        Register::Strap1 => Ok(4),
+        Register::RebarControl => Ok(5),
+        Register::RebarSizes => Err("Resizable BAR sizes are read-only"),
     }
 }
 impl Machine for Fake {
@@ -469,7 +480,21 @@ impl Machine for Fake {
         {
             return Ok(u32::MAX);
         }
-        Ok(self.regs[index(r)])
+        if self.no_rebar && matches!(r, Register::RebarSizes | Register::RebarControl) {
+            return Err("the GPU has no Resizable BAR capability for BAR1");
+        }
+        if r == Register::RebarSizes {
+            let part1 = (self.regs[3] >> 14) & 3;
+            let part2 = (self.regs[4] >> 20) & 7;
+            let max = if (self.regs[3] | self.regs[4]) & 0x8000_0000 != 0 {
+                part1 + part2
+            } else {
+                2 // Without an override the GPU offers up to 256 MiB.
+            };
+            // Bit 6 is 64 MiB; the mask starts at bit 4 of the capability register.
+            return Ok(((1 << (max + 1)) - 1) << (6 + 4));
+        }
+        Ok(self.regs[index(r)?])
     }
     fn write(&mut self, r: Register, v: u32) -> Result<(), &'static str> {
         self.writes += 1;
@@ -478,17 +503,25 @@ impl Machine for Fake {
         }
         let keeps = match r {
             Register::Strap0 | Register::Strap1 => self.strap_keeps,
+            Register::RebarControl => {
+                assert_eq!(self.regs[0] & 6, 0);
+                assert!(!self.no_rebar);
+                if self.ignore_control {
+                    return Ok(());
+                }
+                0
+            }
             _ => 0,
         };
-        self.regs[index(r)] = (self.regs[index(r)] & keeps) | (v & !keeps);
+        let reg = &mut self.regs[index(r)?];
+        *reg = (*reg & keeps) | (v & !keeps);
         Ok(())
     }
     fn aperture(&mut self) -> Result<u64, &'static str> {
         assert_eq!(self.regs[0] & 6, 0);
-        // Independently decode the Turing register fields; do not return the plan's size.
-        let part1 = (self.regs[3] >> 14) & 3;
-        let part2 = (self.regs[4] >> 20) & 7;
-        Ok((64_u64 << 20) << (part1 + part2))
+        let size =
+            (self.regs[5] & pci::REBAR_CONTROL_BAR_SIZE) >> pci::REBAR_CONTROL_BAR_SIZE_SHIFT;
+        Ok((1_u64 << 20) << size)
     }
     fn bridge_read(&mut self, bridge: Slot, r: BridgeRegister) -> Result<u32, &'static str> {
         Ok(self.bridges[&bridge][r as usize])
@@ -611,18 +644,22 @@ fn a_strap_register_that_does_not_show_the_override_bit_is_still_programmed() {
     }
     let p = plan(&m.source);
     let applied = apply(&mut m, &p).unwrap();
+    assert_eq!(applied.offered, 0x1c0, "the size need not be advertised");
     assert_eq!(applied.measured_bytes, 8 << 30);
 }
 
 #[test]
-fn a_strap_register_that_does_not_take_the_size_stops_and_names_itself() {
+fn an_ignored_control_write_reports_the_old_aperture_and_both_control_values() {
     let mut m = Fake::new();
     let old = m.regs;
     m.strap_keeps = 0x0000_c000 | 0x0070_0000;
+    m.ignore_control = true;
     let p = plan(&m.source);
     let error = apply(&mut m, &p).unwrap_err();
     assert_eq!(error.reason, "hardware aperture readback mismatch");
     assert_eq!(error.measured, Some(256 << 20));
+    assert_eq!(error.offered, Some(0x1c0));
+    assert_eq!(error.control, Some([0x0d21, 0x0821]));
     assert!(!error.rollback_failed);
     let mismatch = error.mismatch.unwrap();
     assert!(matches!(
@@ -635,6 +672,47 @@ fn a_strap_register_that_does_not_take_the_size_stops_and_names_itself() {
 }
 
 #[test]
+fn a_missing_bar1_capability_restores_straps_and_reports_any_strap_mismatch() {
+    for refused in [false, true] {
+        let mut m = Fake::new();
+        m.no_rebar = true;
+        if refused {
+            m.regs[3] = 0x0040_0080;
+            m.source.devices[0].straps = Some([m.regs[3], m.regs[4]]);
+            m.strap_keeps = 0xc000;
+        }
+        let old = m.regs;
+        let p = plan(&m.source);
+        let error = apply(&mut m, &p).unwrap_err();
+        assert_eq!(
+            error.reason,
+            "the GPU has no Resizable BAR capability for BAR1"
+        );
+        assert_eq!(
+            error.mismatch.map(|m| m.register),
+            refused.then_some(Register::Strap0)
+        );
+        assert_eq!(
+            (error.measured, error.offered, error.control),
+            (None, None, None)
+        );
+        assert!(!error.rollback_failed);
+        assert_eq!(m.regs, old);
+        assert!(!m.reserved);
+    }
+}
+
+#[test]
+fn straps_alone_offer_eight_gib_but_do_not_select_it() {
+    let mut m = Fake::new();
+    m.write(Register::Strap1, 0x8050_0000).unwrap();
+    m.write(Register::Command, 0).unwrap();
+    let offered = pci::rebar_possible_sizes(m.read(Register::RebarSizes).unwrap());
+    assert_eq!(offered, 0x3fc0);
+    assert_eq!(m.aperture(), Ok(256 << 20));
+}
+
+#[test]
 fn actual_transaction_relocates_and_measures_eight_gib_then_restores() {
     let mut m = Fake::new();
     let old = m.regs;
@@ -642,6 +720,10 @@ fn actual_transaction_relocates_and_measures_eight_gib_then_restores() {
     let applied = apply(&mut m, &p).unwrap();
     assert!(!applied.detached);
     assert_eq!((m.detaches, m.attaches), (0, 0));
+    assert_eq!(applied.saved.rebar, Some(0x0821));
+    assert_eq!(applied.offered, 0x3fc0);
+    assert_eq!(applied.control, [0x0821, 0x0d21]);
+    assert_eq!(m.read(Register::RebarControl), Ok(0x0d21));
     assert_eq!(applied.measured_bytes, 8 << 30);
     assert_eq!(m.regs[2], 2);
     assert_eq!(m.regs[4] & 0x700000, 0x500000);
@@ -765,6 +847,28 @@ fn every_single_write_failure_restores_and_releases() {
         assert!(!m.reserved);
     }
 }
+#[test]
+fn a_refused_control_restore_keeps_bar1_parked_with_decoding_off() {
+    let mut m = Fake::new();
+    let p = plan(&m.source);
+    let applied = apply(&mut m, &p).unwrap();
+    m.ignore_control = true;
+    assert_eq!(
+        restore(
+            &mut m,
+            &applied.saved,
+            applied.destination,
+            applied.reserved
+        ),
+        Err("register write readback mismatch")
+    );
+    assert!(m.reserved);
+    assert_eq!(m.regs[0] & 6, 0);
+    assert_eq!(m.regs[2], 2);
+    assert_eq!(m.aperture(), Ok(8 << 30));
+    assert_eq!(m.regs[4] & 0x700000, 0x500000);
+}
+
 #[test]
 fn failed_rollback_retains_destination_reservation_and_leaves_the_driver_detached() {
     let mut m = Fake::new();
