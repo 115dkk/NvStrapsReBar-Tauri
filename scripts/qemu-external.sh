@@ -50,6 +50,10 @@ run_vm() {
 
 cp -- "${RELEASE}/NvStrapsDiagnostic.efi" "${RUN}/native/probe.efi"
 printf 'fs0:\\probe.efi\r\nreset -s\r\n' > "${RUN}/native/startup.nsh"
+# A report from an earlier run is already on the disk. The census replaces it: the app must
+# never be shown a machine that has since changed.
+mkdir -p "${RUN}/native/EFI/NvStraps"
+printf 'an earlier report\n' > "${RUN}/native/EFI/NvStraps/diagnostic.json"
 run_vm "${RUN}/native" native-diagnostic
 node tools/check-external-evidence.mjs diagnostic "${RUN}/native/NvStrapsDiagnostic.json" physical
 cp -- "${RUN}/native/NvStrapsDiagnostic.json" "${RUN}/logs/native-diagnostic.json"
