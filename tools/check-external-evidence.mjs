@@ -11,6 +11,16 @@ if (mode === "diagnostic") {
   // The physical report comes from the real census code on OVMF, the one firmware CI can run it on.
   assert.deepEqual(value.errors, []);
   assert.match(value.machine, expected === "physical" ? /^smbios-sha256:[0-9a-f]{64}$/ : /./);
+  if (expected === "physical") {
+    // The test machine's megasas-gen2 (1000:0079): an I/O BAR, then 64-bit BARs in registers 1-2 and 3-4.
+    const raid = value.devices.find((device) => device.vendor === 0x1000 && device.product === 0x79);
+    assert(raid, "diagnostic did not read the megasas-gen2 test device");
+    assert.deepEqual(raid.bars.map((bar) => [bar.index, bar.memory, bar.width64]), [[0, false, false], [1, true, true], [3, true, true]]);
+    for (const bar of raid.bars) {
+      const address = BigInt(bar.rawLow) & (bar.memory ? ~15n : ~3n);
+      assert.equal(BigInt(bar.span.start) & 0xffffffffn, address, `BAR ${bar.index} starts where its register says`);
+    }
+  }
 } else if (mode === "success") {
   for (const marker of ["aperture readback=8589934592", "EXTERNAL-HANDOFF: real LoadImage/StartImage reached successor", "restored=Ok(())", "EXTERNAL-MODEL: shared executor and chainload PASS"]) assert(text.includes(marker), `missing: ${marker}`);
   assert(!text.includes("panic; halted"));
