@@ -579,9 +579,12 @@ fn a_machine_that_changes_during_detach_gets_its_driver_back_without_a_write() {
         m.on_detach = change;
         let p = plan(&m.source);
         let error = apply(&mut m, &p).unwrap_err();
-        assert_eq!(
-            error.reason,
-            "machine changed when the firmware driver was detached"
+        assert!(
+            error
+                .reason
+                .starts_with("the machine differs from the diagnostic: "),
+            "{}",
+            error.reason
         );
         assert!(!error.rollback_failed);
         assert_eq!((m.detaches, m.attaches, m.writes), (1, 1, 0));

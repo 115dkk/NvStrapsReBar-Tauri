@@ -284,7 +284,11 @@ fn run() -> Result<(), &'static str> {
         model
     };
     let current = machine.snapshot()?;
-    validate_plan(&plan, &current).map_err(|_| "fresh diagnostic does not match plan")?;
+    validate_plan(&plan, &current).map_err(|_| {
+        plan.source
+            .difference(&current, plan.target)
+            .unwrap_or("the machine differs from the diagnostic: the plan no longer fits it")
+    })?;
     let next = prepare_handoff(&plan.handoff)?;
     uefi::println!(
         "EXTERNAL-LOADER: successor authenticated; target={:?} environment={:?}",

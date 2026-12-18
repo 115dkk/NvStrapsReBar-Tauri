@@ -130,6 +130,31 @@ pub struct Snapshot {
     pub available_mmio: Vec<Span>,
     pub errors: Vec<String>,
 }
+impl Snapshot {
+    /// Names the first part in which `other` is not this machine, for the error a person
+    /// reads when a plan is refused. `target` is the GPU the plan is for.
+    pub fn difference(&self, other: &Snapshot, target: Slot) -> Option<&'static str> {
+        let slots =
+            |snapshot: &Snapshot| snapshot.devices.iter().map(|d| d.slot).collect::<Vec<_>>();
+        let device =
+            |snapshot: &'_ Snapshot| snapshot.devices.iter().find(|d| d.slot == target).cloned();
+        Some(if self.roots != other.roots {
+            "the machine differs from the diagnostic: PCI root ranges"
+        } else if self.available_mmio != other.available_mmio {
+            "the machine differs from the diagnostic: free MMIO"
+        } else if slots(self) != slots(other) {
+            "the machine differs from the diagnostic: the list of PCI devices"
+        } else if device(self) != device(other) {
+            "the machine differs from the diagnostic: the target GPU"
+        } else if self.devices != other.devices {
+            "the machine differs from the diagnostic: another PCI device"
+        } else if self != other {
+            "the machine differs from the diagnostic: firmware identity or settings"
+        } else {
+            return None;
+        })
+    }
+}
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]

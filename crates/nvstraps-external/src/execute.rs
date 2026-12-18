@@ -130,17 +130,18 @@ fn apply_unbound(
     detached: bool,
 ) -> Result<Applied, Failure> {
     if detached {
-        let changed = || fail("machine changed when the firmware driver was detached");
         let after = machine.snapshot().map_err(fail)?;
-        let gpu = after.devices.get(target).ok_or_else(changed)?;
+        let gpu = after.devices.get(target).ok_or_else(|| {
+            fail("the machine differs from the diagnostic: the list of PCI devices")
+        })?;
         // Stop may switch decoding off, which also makes the straps unreadable. Nothing
         // else may change, including the target's slot and its non-console status.
         let expected = &mut current.devices[target];
         expected.driver_count = 0;
         expected.command = gpu.command;
         expected.straps = gpu.straps;
-        if current != after {
-            return Err(changed());
+        if let Some(difference) = current.difference(&after, plan.target) {
+            return Err(fail(difference));
         }
         current = after;
     }

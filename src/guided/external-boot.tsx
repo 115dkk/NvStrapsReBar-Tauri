@@ -54,10 +54,12 @@ const errorIds: Record<string, StaticMessageId> = {
 /** Reasons the EFI programs write to last-error.txt, in the words of the EFI source. */
 const lastErrorIds: Record<string, StaticMessageId> = {
         "pinned successor missing or changed": "ui.externalLastErrorSuccessor",
-        "fresh diagnostic does not match plan": "ui.externalLastErrorChanged",
         "successor LoadImage/authentication failed": "ui.externalLastErrorSuccessor",
         "MMIO reservation failed": "ui.externalLastErrorAddressSpace",
 };
+
+/** The loader names what differs after this prefix; any of it needs a new diagnostic. */
+const machineChanged = (reason: string | null) => Boolean(reason?.startsWith("the machine differs from the diagnostic"));
 
 const sameSlot = (pciBusId: string, slot: PciSlot) => {
         const match = /([0-9a-f]+):([0-9a-f]+)\.([0-7])$/i.exec(pciBusId);
@@ -99,7 +101,7 @@ const LastError = ({ reason }: { reason: string | null }) => {
         if (!reason) return null;
         return (
                 <Notice title={t("ui.externalLastErrorTitle")}>
-                        {t(lastErrorIds[reason] ?? "ui.externalLastErrorOther")}
+                        {t(machineChanged(reason) ? "ui.externalLastErrorChanged" : (lastErrorIds[reason] ?? "ui.externalLastErrorOther"))}
                         <br />
                         <span className="nv-mono nv-error-detail">{reason}</span>
                 </Notice>
@@ -542,7 +544,7 @@ const LoaderMissing = ({ ext, active, titleRef, onRemove }: ScreenProps) => {
         const usb = active.medium.kind === "usb";
         const busy = Boolean(ext.busy);
         // A changed machine needs a new diagnostic; anything else can try the same plan again.
-        const rediagnose = active.state.lastError === "fresh diagnostic does not match plan" || !plan;
+        const rediagnose = machineChanged(active.state.lastError) || !plan;
         const again = { label: t("ui.externalTryAgain"), icon: "restart" as const, busy: ext.busy === "loader", disabled: busy, onClick: () => plan && void ext.writeLoader(plan.target, plan.sizeBytes) };
         const diagnose = { label: t("ui.externalDiagnoseAgain"), icon: "restart" as const, busy: ext.busy === "prepare", disabled: busy, onClick: () => void ext.prepareDiagnostic(active.medium) };
         return (
