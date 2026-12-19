@@ -12,6 +12,7 @@ either way.
 | MSI Z390-A PRO | 7B98v1F | RTX 2080 Ti | 11 GB | Linux | **Works** | [#63](https://github.com/115dkk/NvStrapsReBar-Tauri/issues/63#issuecomment-6783051817) |
 | Colorful CVN B650M GAMING FROZEN V14 | 1022 | RTX 2080 | 8 GB | Windows, macOS | **Works** | [#80](https://github.com/115dkk/NvStrapsReBar-Tauri/issues/80) |
 | MSI MAG Z790 TOMAHAWK WIFI | 7D91vHJ | RTX 2070 SUPER | 8 GB | Windows | **Flasher refused the file** | [#54](https://github.com/115dkk/NvStrapsReBar-Tauri/issues/54#issuecomment-6397682348) |
+| ASUS TUF GAMING B550M-PLUS WIFI II | Not given | RTX 2060 SUPER | 8 GB | Windows | **Works, BIOS unchanged** | [#88](https://github.com/115dkk/NvStrapsReBar-Tauri/issues/88) |
 
 The Result column is the report's outcome in a few words. "Works" means BAR1 was larger than
 256 MiB after configuring. A trial that did not get there names where it stopped, because a
@@ -52,11 +53,18 @@ does not.
   [route that leaves the BIOS alone](EXTERNAL_EFI.md) was offered for this board; no result
   came back. The report names the GPU as a 2070 Super without a memory size; 8 GB is the only
   size that model was made with.
+- **ASUS TUF GAMING B550M-PLUS WIFI II** (December 2026), on Windows 11. The only report so far for
+  the [route that leaves the BIOS alone](EXTERNAL_EFI.md): nothing was flashed. With app 1.1.23
+  the loader ran from a USB drive, with Secure Boot off and the monitor on the motherboard, and
+  BAR1 went from 256 MiB to 8 GiB; the app and Windows Device Manager both show the new size.
+  The report has no result for the installed mode, for Secure Boot left on, for sleep and
+  resume, or for the per-game switches.
 
 ## Not reported yet
 
 - Sleep and resume with the expanded BAR, on any board.
-- The route that leaves the BIOS alone, on any physical board. It has run on QEMU only.
+- The route that leaves the BIOS alone, on any board other than the one above, in its installed
+  mode, or with Secure Boot left on.
 - The extra BIOS patches for older boards. No report says it used them.
 - A board with an Intel CPU other than MSI's, or an AMD board other than the Colorful one.
 

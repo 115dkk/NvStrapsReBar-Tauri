@@ -7,9 +7,8 @@ use std::{
 use nvstraps_external::*;
 use nvstraps_external_tool::*;
 
-const USAGE: &str = "usage: nvstraps-external-tool inspect <diagnostic.json> | plan <diagnostic.json> <segment> <bus> <device> <function> <MiB> <UEFI-next-path> <next.efi> --cold-boot-experimental <plan.json> [--decoded=START-END[,START-END...] (hex, END exclusive)] | package <diagnostic.efi> <loader.efi> <plan.json> <new-output-dir> | inject <source.fd> <driver.ffs> <new-output.fd> | sign <in.efi> <certificate.der> <key.pem> <out.efi> | check-signed <image.efi> <certificate.der>";
-const GUIDED: &str =
-    "The guided version is in NvStrapsReBar → \"Without changing the BIOS (experimental)\".";
+const USAGE: &str = "usage: nvstraps-external-tool inspect <diagnostic.json> | plan <diagnostic.json> <segment> <bus> <device> <function> <MiB> <UEFI-next-path> <next.efi> --cold-boot <plan.json> [--decoded=START-END[,START-END...] (hex, END exclusive)] | package <diagnostic.efi> <loader.efi> <plan.json> <new-output-dir> | inject <source.fd> <driver.ffs> <new-output.fd> | sign <in.efi> <certificate.der> <key.pem> <out.efi> | check-signed <image.efi> <certificate.der>";
+const GUIDED: &str = "The guided version is in NvStrapsReBar → \"Without changing the BIOS\".";
 
 fn parse_decoded(argument: &str) -> Result<Vec<Span>, String> {
     let address = |value: &str| {
@@ -71,8 +70,8 @@ fn run(arguments: &[String]) -> Result<(), String> {
             let successor = read_bounded(Path::new(&arguments[8]), 32 * 1024 * 1024)?;
             validate_application(&successor)?;
             let size = parse(6)?.checked_mul(1024 * 1024).ok_or("size overflow")?;
-            if arguments[9] != "--cold-boot-experimental" {
-                return Err("explicit --cold-boot-experimental is required".to_owned());
+            if arguments[9] != "--cold-boot" {
+                return Err("explicit --cold-boot is required".to_owned());
             }
             let plan = make_plan(
                 &snapshot,

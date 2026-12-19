@@ -21,7 +21,7 @@ packages installed in WSL, as stated for each item.
 | Restarting, also into BIOS setup | Works in the backend, through systemd |
 | The screens | Worded for Linux; Games, the external EFI route and the vendor Windows utility are not offered there |
 | Packages | `.deb` and a signed `.rpm`, attached to every release beside the Windows files and offered as updates by an apt and a dnf repository. No AppImage, Snap or Flatpak |
-| Turning it on without changing the BIOS (external EFI route) | Not ported yet |
+| Turning it on without changing the BIOS (external EFI route) | Supported on Windows only for now. It has worked on one physical board; the Linux port waits until more boards show it is stable |
 | Per-game settings | Not planned: they need NVAPI |
 
 The client learns the host from `snapshot.platform.operatingSystem`. A message in

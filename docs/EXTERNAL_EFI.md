@@ -6,7 +6,10 @@ changed it. Some updaters check the maker's signature over that part of the file
 small EFI program starts before Windows, moves the GPU's BAR1 to a larger size, and then starts
 Windows Boot Manager.
 
-It is **experimental**. It has run on QEMU/OVMF only; no physical board has been tried yet.
+The app offers it on Windows. It has increased BAR1 on one physical board so far (see "Physical
+boards" under Known limits); that shows it works there, not that it is stable everywhere. The Linux
+app does not offer it yet: one working board is not enough to call it stable, and the port waits for
+more results.
 
 ## In the app
 
@@ -194,11 +197,11 @@ it prints its usage, points to the app, and waits for Enter.
 .\nvstraps-external-tool.exe inspect .\diagnostic.json
 .\nvstraps-external-tool.exe plan .\diagnostic.json 0 1 0 0 8192 `
   '\EFI\Microsoft\Boot\bootmgfw.efi' .\bootmgfw.efi `
-  --cold-boot-experimental .\plan.json
+  --cold-boot .\plan.json
 # The same, with the ranges the operating system gives the PCI root (hexadecimal, end exclusive):
 .\nvstraps-external-tool.exe plan .\diagnostic.json 0 1 0 0 8192 `
   '\EFI\Microsoft\Boot\bootmgfw.efi' .\bootmgfw.efi `
-  --cold-boot-experimental .\plan.json --decoded=0x4000000000-0x8000000000
+  --cold-boot .\plan.json --decoded=0x4000000000-0x8000000000
 .\nvstraps-external-tool.exe package .\NvStrapsDiagnostic.efi .\NvStrapsLoader.efi `
   .\plan.json .\external-package
 .\nvstraps-external-tool.exe inject .\original.fd .\NvStrapsReBar.ffs .\patched.fd

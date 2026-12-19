@@ -17,7 +17,7 @@ export type GuidedPage = (typeof GUIDED_PAGES)[number];
 
 /**
  * Pages that exist only on Windows: per-game settings use NVIDIA's Windows driver API, and the
- * external route has no Linux build yet.
+ * external route has worked on one physical board only, so its Linux port waits for more results.
  */
 const WINDOWS_ONLY_PAGES: readonly GuidedPage[] = ["games", "external"];
 
