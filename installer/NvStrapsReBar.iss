@@ -2,12 +2,12 @@
 ; this installs the same two files side by side, because the app resolves NvStrapsReBar.ffs
 ; from its own directory.
 ;
-;   iscc /DAppVersion=1.1.25 installer\NvStrapsReBar.iss
+;   iscc /DAppVersion=1.1.26 installer\NvStrapsReBar.iss
 ;
-; AppVersion defaults to 1.1.25 (CI passes the Tauri version); SourceDir defaults to target\release.
+; AppVersion defaults to 1.1.26 (CI passes the Tauri version); SourceDir defaults to target\release.
 
 #ifndef AppVersion
-  #define AppVersion "1.1.25"
+  #define AppVersion "1.1.26"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\target\release"
