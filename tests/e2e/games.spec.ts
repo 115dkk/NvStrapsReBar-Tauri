@@ -40,7 +40,7 @@ test("the focused search field shows it on its own border (#89)", async ({ page 
 
 test("a game switch turns it on, reads the state back, and lists it as changed", async ({ page }) => {
         await openGames(page);
-        await expect(page.getByText("30 games in driver 616.64")).toBeVisible();
+        await expect(page.getByText("Driver 616.64 lists 30 games. Installed games it does not list are searched too.")).toBeVisible();
         await search(page).fill("elden");
         await expect(page.getByText("1 found")).toBeVisible();
         const elden = results(page).getByRole("switch", { name: "Elden Ring" });
@@ -177,4 +177,56 @@ test("the page fits the minimum window in both languages", async ({ page }) => {
                 expect(await noHorizontalOverflow(page)).toBe(true);
                 await page.screenshot({ path: `${evidence}/e2e-${locale}-games-900x620.png` });
         }
+});
+
+const installed = (page: Page) => page.getByRole("list", { name: "Games installed on this PC" });
+
+test("installed games are listed; one the driver does not list gets a profile when turned on, and the undo removes it", async ({ page }) => {
+        await openGames(page);
+        await expect(installed(page).getByRole("listitem")).toHaveCount(3);
+        // A game the driver already lists is its driver profile, marked with the store it came from.
+        await expect(installed(page).getByRole("switch", { name: "Cyberpunk 2077" })).toHaveAccessibleDescription("GOG NVIDIA default Cyberpunk2077.exe");
+        const chrono = installed(page).getByRole("switch", { name: "Chrono Ark" });
+        await expect(chrono).toHaveAccessibleDescription("Steam Not in the driver's list ChronoArk.exe");
+        await expect(chrono).toHaveAttribute("aria-checked", "false");
+        await chrono.click();
+        await expect(page.getByRole("status").filter({ hasText: "Chrono Ark: on" })).toBeAttached();
+        await expect(chrono).toHaveAttribute("aria-checked", "true");
+        await expect(chrono).toHaveAccessibleDescription(/^Steam Changed on this PC /);
+        // The search finds installed games the driver does not list.
+        await search(page).fill("hades");
+        await expect(results(page).getByRole("switch", { name: "Hades II" })).toHaveAccessibleDescription("Steam Not in the driver's list Hades2.exe");
+        await search(page).fill("");
+        // The undo deletes the profile the app made.
+        await page.getByTestId("games-backup").locator("summary").click();
+        await button(page, "Restore the earlier values").click();
+        await page.getByRole("dialog").getByRole("button", { name: "Restore", exact: true }).click();
+        await expect(installed(page).getByRole("switch", { name: "Chrono Ark" })).toHaveAccessibleDescription("Steam Not in the driver's list ChronoArk.exe");
+        await expect(installed(page).getByRole("switch", { name: "Chrono Ark" })).toHaveAttribute("aria-checked", "false");
+        expect(await missingMessages(page)).toEqual([]);
+});
+
+test("a game that is on no list is added by its program file", async ({ page }) => {
+        await openGames(page);
+        await button(page, "Choose a program file").click();
+        const changed = page.getByRole("list", { name: "Games changed on this PC" });
+        await expect(changed.getByRole("switch", { name: "PreviewGame" })).toHaveAttribute("aria-checked", "true");
+        await expectGameSource(changed, "previewgame.exe", "Changed on this PC");
+});
+
+test("a profile the driver refuses to make leaves the game off and says so", async ({ page }) => {
+        await openGames(page, { games: "write-fails" });
+        const chrono = installed(page).getByRole("switch", { name: "Chrono Ark" });
+        await chrono.click();
+        await expect(page.getByRole("alert")).toContainText("The NVIDIA driver settings did not change.");
+        await expect(chrono).toHaveAttribute("aria-checked", "false");
+});
+
+test("Korean: the installed list fits the 900 px minimum window", async ({ page }) => {
+        await page.setViewportSize({ width: 900, height: 620 });
+        await openGames(page, { locale: "ko" });
+        await expect(page.getByRole("list", { name: "이 PC에 설치된 게임" }).getByRole("switch", { name: "Chrono Ark" })).toHaveAccessibleDescription("Steam 드라이버 목록에 없음 ChronoArk.exe");
+        await expect(button(page, "실행 파일 고르기")).toBeVisible();
+        await noHorizontalOverflow(page);
+        expect(await missingMessages(page)).toEqual([]);
 });

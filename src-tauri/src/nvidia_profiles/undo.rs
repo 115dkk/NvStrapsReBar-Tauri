@@ -1,7 +1,6 @@
 //! The values a profile held before the app first changed it, and the undo that writes them
-//! back. Unlike loading the full database copy, an undo touches only the Resizable BAR values
-//! of the profiles the app changed, so it stays correct after a driver update and keeps every
-//! other change made in the NVIDIA app or control panel.
+//! back. Existing profiles keep their other settings. A profile created by the app is removed
+//! only if it still has precisely the original applications.
 
 use std::{
     collections::BTreeMap,
@@ -71,6 +70,9 @@ struct OriginalProfile {
     /// Settings whose earlier value the app cannot write back (a text value).
     #[serde(default)]
     unrestorable: Vec<String>,
+    /// Only a new user profile has this field. Older version-1 records restore values only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    created_apps: Option<Vec<String>>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -141,6 +143,7 @@ pub fn record(
     name: &str,
     all_programs: bool,
     settings: &RebarSettings,
+    created_apps: Option<&[String]>,
     version: u32,
     journal: &Journal,
 ) -> BackendResult<()> {
@@ -167,12 +170,16 @@ pub fn record(
             }
         }
     };
-    if originals
+    if let Some(index) = originals
         .profiles
         .iter()
-        .any(|profile| profile.name == name && profile.all_programs == all_programs)
+        .position(|profile| profile.name == name && profile.all_programs == all_programs)
     {
-        return Ok(());
+        if created_apps.is_none() {
+            return Ok(());
+        }
+        // The previous profile with this name had already disappeared from the driver.
+        originals.profiles.remove(index);
     }
     let mut values = BTreeMap::new();
     let mut nvidia = Vec::new();
@@ -200,6 +207,7 @@ pub fn record(
         values,
         nvidia,
         unrestorable: unrestorable.clone(),
+        created_apps: created_apps.map(<[String]>::to_vec),
     });
     write(path, &originals)?;
     journal.info(
@@ -208,6 +216,20 @@ pub fn record(
             "profile={name:?} all_programs={all_programs} {} unrestorable={unrestorable:?}",
             describe_settings(settings)
         ),
+    );
+    Ok(())
+}
+
+/// A rejected or discarded save must not authorize deletion of a future namesake.
+pub fn forget_creation(path: &Path, name: &str, journal: &Journal) -> BackendResult<()> {
+    let (mut originals, _) = read(path).map_err(BackendError::NvidiaDriverSettings)?;
+    originals
+        .profiles
+        .retain(|profile| profile.name != name || profile.created_apps.is_none());
+    write(path, &originals)?;
+    journal.warn(
+        "undo.discard",
+        format_args!("profile={name:?} was not saved"),
     );
     Ok(())
 }
@@ -240,7 +262,7 @@ pub fn undo<D: DrsDriver>(
     revision: &str,
     journal: &Journal,
 ) -> BackendResult<()> {
-    let (originals, current) = read(path).map_err(|reason| {
+    let (mut originals, current) = read(path).map_err(|reason| {
         BackendError::NvidiaDriverSettings(format!("{}: {reason}", path.display()))
     })?;
     let Some(current) = current.filter(|_| !originals.profiles.is_empty()) else {
@@ -267,6 +289,36 @@ pub fn undo<D: DrsDriver>(
             );
             continue;
         };
+        if let Some(expected) = &original.created_apps {
+            let info = session.profile_info(profile)?;
+            if info.predefined
+                || original.all_programs
+                || expected.is_empty()
+                || profile == session.global_profile()?
+                || profile == session.base_profile()?
+            {
+                journal.warn(
+                    "undo.keep",
+                    format_args!("profile={:?} is not a user game profile", original.name),
+                );
+                continue;
+            }
+            if info.app_count as usize != expected.len()
+                || !super::same_applications(
+                    &session.applications(profile, info.app_count)?,
+                    expected,
+                )
+            {
+                journal.warn(
+                    "undo.keep",
+                    format_args!("profile={:?} applications changed", original.name),
+                );
+                continue;
+            }
+            session.delete_profile(profile)?;
+            restored.push(original);
+            continue;
+        }
         for id in REBAR_SETTING_IDS {
             if original.unrestorable.contains(&key(id)) {
                 journal.warn(
@@ -298,7 +350,18 @@ pub fn undo<D: DrsDriver>(
     let mut fresh = driver.open()?;
     let mut mismatched = 0;
     for original in restored {
-        let Some(profile) = fresh.find_profile(&original.name)? else {
+        let profile = fresh.find_profile(&original.name)?;
+        if original.created_apps.is_some() {
+            if profile.is_some() {
+                mismatched += 1;
+                journal.error(
+                    "undo.readback",
+                    format_args!("profile={:?} was not deleted", original.name),
+                );
+            }
+            continue;
+        }
+        let Some(profile) = profile else {
             mismatched += 1;
             continue;
         };
@@ -337,6 +400,15 @@ pub fn undo<D: DrsDriver>(
     if mismatched > 0 {
         return Err(BackendError::NvidiaDriverReadback);
     }
+    // Retire deletion permissions, including skipped profiles. Another application may later
+    // create a profile with the same name and apps, or undo its own application changes.
+    let count = originals.profiles.len();
+    originals
+        .profiles
+        .retain(|profile| profile.created_apps.is_none());
+    if count != originals.profiles.len() {
+        write(path, &originals)?;
+    }
     journal.info("undo.done", format_args!("revision={current}"));
     Ok(())
 }
@@ -352,7 +424,7 @@ mod tests {
     const DRIVER: u32 = 61_664;
 
     #[test]
-    fn legacy_record_without_nvidia_still_parses_and_undoes() {
+    fn legacy_record_without_nvidia_or_created_apps_still_parses_and_undoes() {
         static SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let root = std::env::temp_dir().join(format!(
             "nvstraps-legacy-originals-{}-{}-{}",

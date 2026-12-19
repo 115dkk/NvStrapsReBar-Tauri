@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
-import type { GameProfile, RebarState } from "./contract";
-import { gameSettingsError, indexGames, keepChanged, searchGames, sourceMessageId } from "./model";
+import type { GameProfile, InstalledGame, RebarState } from "./contract";
+import { gameSettingsError, indexGames, keepChanged, matchInstalled, searchGames, sourceMessageId } from "./model";
+
+describe("installed game matching", () => {
+        it("matches file names without case or paths, preferring the first matching profile", () => {
+                const first = game("First", ["D:\\Bin\\GAME.EXE"]);
+                const second = game("Second", ["other.exe", "game.exe"]);
+                const known: InstalledGame = { name: "Store title", source: "steam", executables: ["other.exe", "Bin/Game.exe"] };
+                const missing: InstalledGame = { name: "Second", source: "gog", executables: ["other2.exe"] };
+                expect(matchInstalled([known, missing], [first, second])).toEqual([
+                        { installed: known, profile: first },
+                        { installed: missing, profile: null },
+                ]);
+        });
+});
 
 const off: RebarState = { on: false, source: "driver", changed: false };
 const game = (name: string, apps: string[], state: RebarState = off): GameProfile => ({ name, apps, state });

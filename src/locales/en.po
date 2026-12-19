@@ -2020,6 +2020,25 @@ msgstr "Turn on for all"
 msgid "ui.gamesChangedTitle"
 msgstr "Games changed on this PC"
 
+msgid "ui.gamesInstalledTitle"
+msgstr "Games installed on this PC"
+
+#, python-brace-format
+msgid "ui.gamesShowAllInstalled"
+msgstr "Show {count} more"
+
+msgid "ui.gameNoDriverProfile"
+msgstr "Not in the driver's list"
+
+msgid "ui.gamesAddByFile"
+msgstr "Choose a program file"
+
+msgid "ui.gamesAddByFileDetail"
+msgstr "A game that is not listed can be added by its program file (.exe)."
+
+msgid "ui.dialogChooseGameFile"
+msgstr "Choose the game's program file"
+
 msgid "ui.findGame"
 msgstr "Find a game"
 
@@ -2028,7 +2047,7 @@ msgstr "Game or program name"
 
 #, python-brace-format
 msgid "ui.gamesInDriver"
-msgstr "{count} games in driver {version}"
+msgstr "Driver {version} lists {count} games. Installed games it does not list are searched too."
 
 #, python-brace-format
 msgid "ui.gamesFound"
@@ -2039,7 +2058,7 @@ msgid "ui.gamesShownOf"
 msgstr "Showing {shown} of {total}"
 
 msgid "ui.gamesNoMatch"
-msgstr "For a game not on the list, turn on All games."
+msgstr "No game matches. Choose its program file below to add it."
 
 #, python-brace-format
 msgid "ui.gameAppsMore"
@@ -2083,7 +2102,7 @@ msgstr "Restore the earlier values"
 
 #, python-brace-format
 msgid "ui.gamesUndoDialogDetail"
-msgstr "The Resizable BAR values of the profiles changed on this PC ({count}) return to what they were before the app first changed them. Other NVIDIA settings stay as they are."
+msgstr "The Resizable BAR values of the profiles changed on this PC ({count}) return to what they were before the app first changed them. Profiles the app made for unlisted games are deleted. Other NVIDIA settings stay as they are."
 
 msgid "ui.gamesUndone"
 msgstr "Earlier values restored"

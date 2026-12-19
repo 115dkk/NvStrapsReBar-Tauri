@@ -95,6 +95,37 @@ export const useGameSettings = (bridge: GameSettingsBridge = gameSettingsBridge)
                 [bridge, bulk],
         );
 
+        /**
+         * Turns Resizable BAR on for a game the driver has no profile for: the driver gets a
+         * profile for its programs. `key` marks the row while it runs. The list is read again
+         * afterwards, because the new profile is a game of its own from then on.
+         */
+        const addGame = useCallback(
+                async (key: string, name: string, executables: string[]) => {
+                        if (running.current.has(key) || bulk) return;
+                        running.current.add(key);
+                        setPendingGames((pending) => ({ ...pending, [key]: true }));
+                        setError(null);
+                        try {
+                                const receipt = await bridge.addGame(name, executables);
+                                const current = ++generation.current;
+                                const catalog = await bridge.load();
+                                if (current !== generation.current) return;
+                                apply(catalog);
+                                const profile = receipt.profileName ?? name;
+                                setKept((names) => (names.includes(profile) ? names : [...names, profile]));
+                                setOutcome({ kind: "game", name: profile, on: receipt.state.on });
+                        } catch (cause) {
+                                console.error(`[games] adding ${name} failed`, cause);
+                                setError(gameSettingsError(cause));
+                        } finally {
+                                running.current.delete(key);
+                                setPendingGames(({ [key]: _, ...rest }) => rest);
+                        }
+                },
+                [apply, bridge, bulk],
+        );
+
         const runBulk = useCallback(
                 async (kind: "allGames" | "undo", work: () => Promise<GameSettingsCatalog | null>, done: GamesOutcome) => {
                         if (bulk || running.current.size) return;
@@ -157,11 +188,12 @@ export const useGameSettings = (bridge: GameSettingsBridge = gameSettingsBridge)
                         setDialog,
                         reload,
                         setGame,
+                        addGame,
                         setAllGames,
                         confirmAllGames,
                         confirmUndo,
                 }),
-                [load, pendingGames, bulk, gameBusy, error, outcome, kept, dialog, reload, setGame, setAllGames, confirmAllGames, confirmUndo],
+                [load, pendingGames, bulk, gameBusy, error, outcome, kept, dialog, reload, setGame, addGame, setAllGames, confirmAllGames, confirmUndo],
         );
 };
 

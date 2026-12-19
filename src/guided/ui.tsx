@@ -341,8 +341,8 @@ export const GpuRow = ({ name, detail, children }: { name: ReactNode; detail?: R
 /** A setting row that describes its on state, with a switch at the right. While a change runs the switch shows the requested state and a spinner. */
 export const SwitchRow = ({ title, tag, detail, checked, disabled, busy = false, onChange, card = false }: {
         title: ReactNode;
-        /** A short fact about the row, shown as a badge beside the title. */
-        tag?: ReactNode;
+        /** Short facts about the row, shown as badges beside the title. */
+        tag?: ReactNode | ReactNode[];
         detail?: ReactNode;
         checked: boolean;
         disabled?: boolean;
@@ -351,10 +351,11 @@ export const SwitchRow = ({ title, tag, detail, checked, disabled, busy = false,
         card?: boolean;
 }) => {
         const id = useId();
+        const tags = (Array.isArray(tag) ? tag : [tag]).filter(Boolean);
         return (
                 <div className={card ? "nv-card nv-switch-row" : "nv-switch-row"}>
                         <div className="nv-fact-text">
-                                <span className="nv-strong nv-tagged"><span id={`${id}-title`}>{title}</span>{tag && <span className="nv-tag" id={`${id}-tag`}>{tag}</span>}</span>
+                                <span className="nv-strong nv-tagged"><span id={`${id}-title`}>{title}</span>{tags.length > 0 && <span className="nv-tagged" id={`${id}-tag`}>{tags.map((text, index) => <span key={index} className="nv-tag">{text}</span>)}</span>}</span>
                                 {detail && <span className="nv-supporting" id={`${id}-detail`}>{detail}</span>}
                         </div>
                         {busy && <span className="nv-spinner nv-switch-busy" aria-hidden="true" />}
@@ -365,7 +366,7 @@ export const SwitchRow = ({ title, tag, detail, checked, disabled, busy = false,
                                 aria-checked={checked}
                                 aria-busy={busy || undefined}
                                 aria-labelledby={`${id}-title`}
-                                aria-describedby={[tag && `${id}-tag`, detail && `${id}-detail`].filter(Boolean).join(" ") || undefined}
+                                aria-describedby={[tags.length > 0 && `${id}-tag`, detail && `${id}-detail`].filter(Boolean).join(" ") || undefined}
                                 disabled={disabled || busy}
                                 onClick={() => onChange(!checked)}
                         />

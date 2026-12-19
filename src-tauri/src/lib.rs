@@ -126,6 +126,7 @@ pub fn run() {
             resizable_bar_commands::collect_nvidia_smi_evidence,
             nvidia_profiles::load_nvidia_game_settings,
             nvidia_profiles::set_nvidia_game_rebar,
+            nvidia_profiles::add_nvidia_game_rebar,
             nvidia_profiles::set_nvidia_all_games_rebar,
             nvidia_profiles::undo_nvidia_game_changes,
             path_chooser::choose_path,

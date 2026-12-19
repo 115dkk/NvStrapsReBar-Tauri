@@ -111,7 +111,8 @@ opened: which GPUs to expand and the motherboard-side BAR size.
 
 ### 11. Turn on for each game · English, 1180 × 760
 
-The NVIDIA driver decides per game whether to use Resizable BAR. Elden Ring was switched on, so it
+The NVIDIA driver decides per game whether to use Resizable BAR. The page lists the games installed
+on this PC first, including those the driver has no profile for. Elden Ring was switched on, so it
 is listed under "Games changed on this PC"; the All games switch covers every game without its own
 setting.
 

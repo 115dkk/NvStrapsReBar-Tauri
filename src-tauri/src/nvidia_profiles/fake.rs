@@ -223,6 +223,52 @@ impl DrsSession for FakeSession<'_> {
         Ok(self.db.find(name).map(|index| ProfileHandle(index + 1)))
     }
 
+    fn find_application(&mut self, name: &str) -> DrsResult<Option<ProfileHandle>> {
+        let name = name.to_lowercase();
+        Ok(self
+            .db
+            .profiles
+            .iter()
+            .position(|profile| profile.apps.iter().any(|app| app.to_lowercase() == name))
+            .map(|index| ProfileHandle(index + 1)))
+    }
+
+    fn create_profile(&mut self, name: &str) -> DrsResult<ProfileHandle> {
+        if self.db.find(name).is_some() {
+            return Err(DrsError::new("NvAPI_DRS_CreateProfile", NVAPI_ERROR));
+        }
+        self.db.profiles.push(FakeProfile {
+            name: name.into(),
+            ..Default::default()
+        });
+        Ok(ProfileHandle(self.db.profiles.len()))
+    }
+
+    fn create_application(&mut self, profile: ProfileHandle, name: &str) -> DrsResult<()> {
+        if self.find_application(name)?.is_some() {
+            return Err(DrsError::new("NvAPI_DRS_CreateApplication", NVAPI_ERROR));
+        }
+        self.db.profiles[index(profile)]
+            .apps
+            .push(name.to_lowercase());
+        Ok(())
+    }
+
+    fn delete_profile(&mut self, profile: ProfileHandle) -> DrsResult<()> {
+        if self.db.profiles[index(profile)].predefined || index(profile) == self.db.global {
+            return Err(DrsError::new("NvAPI_DRS_DeleteProfile", NVAPI_ERROR));
+        }
+        self.db.profiles.remove(index(profile));
+        if index(profile) < self.db.global {
+            self.db.global -= 1;
+        }
+        Ok(())
+    }
+
+    fn base_profile(&mut self) -> DrsResult<ProfileHandle> {
+        Ok(ProfileHandle(1))
+    }
+
     fn global_profile(&mut self) -> DrsResult<ProfileHandle> {
         Ok(ProfileHandle(self.db.global + 1))
     }

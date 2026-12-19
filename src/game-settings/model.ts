@@ -1,5 +1,25 @@
 import type { StaticMessageId } from "../i18n-catalog";
-import type { GameProfile, RebarState } from "./contract";
+import type { GameProfile, InstalledGame, RebarState } from "./contract";
+
+/** An installed game, and the driver profile that already holds one of its executables. */
+export type InstalledEntry = { installed: InstalledGame; profile: GameProfile | null };
+
+const fileName = (path: string) => path.split(/[\\/]/).at(-1)!.toLowerCase();
+
+export const matchInstalled = (installed: InstalledGame[], games: GameProfile[]): InstalledEntry[] => {
+        const first = new Map<string, number>();
+        games.forEach((game, index) => {
+                for (const app of game.apps) {
+                        const file = fileName(app);
+                        if (file && !first.has(file)) first.set(file, index);
+                }
+        });
+        return installed.map((entry) => {
+                let index = games.length;
+                for (const exe of entry.executables) index = Math.min(index, first.get(fileName(exe)) ?? games.length);
+                return { installed: entry, profile: games[index] ?? null };
+        });
+};
 
 export const RESULT_LIMIT = 30;
 

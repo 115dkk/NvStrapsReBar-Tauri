@@ -8,6 +8,7 @@
 mod drs;
 #[cfg(test)]
 mod fake;
+mod installed;
 mod journal;
 mod logged;
 mod nvapi;
@@ -37,6 +38,7 @@ use crate::{
     firmware::inspect_access,
 };
 use drs::{DrsDriver, DrsError, DrsSession, ProfileHandle, driver_version_text};
+pub use installed::InstalledGame;
 use journal::Journal;
 pub use journal::install_panic_log;
 use logged::LoggedDriver;
@@ -79,6 +81,7 @@ pub struct GameSettingsCatalog {
     pub driver: DriverInfo,
     pub all_games: RebarState,
     pub games: Vec<GameProfile>,
+    pub installed: Vec<InstalledGame>,
     pub backup: Option<DriverSettingsBackup>,
     /// Profiles the driver refused to read; each one has a line in the log.
     pub skipped_profiles: u32,
@@ -119,6 +122,13 @@ pub struct GameRebarReceipt {
     pub backup: DriverSettingsBackup,
     /// The undo record after this change.
     pub undo: Option<undo::UndoSummary>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AddGameRebarRequest {
+    pub name: String,
+    pub executables: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -196,9 +206,40 @@ pub async fn load_nvidia_game_settings(app: AppHandle) -> CommandResult<GameSett
     run(
         paths,
         "load_nvidia_game_settings".into(),
-        |paths, journal| {
+        |paths, journal| catalog_with_installed(paths, journal, None),
+    )
+    .await
+}
+
+// Do not hold a driver session or the DRS lock while walking store directories.
+fn catalog_with_installed(
+    paths: &Paths,
+    journal: &Journal,
+    undo_revision: Option<&str>,
+) -> BackendResult<GameSettingsCatalog> {
+    let mut catalog = with_driver(journal, |driver| {
+        if let Some(revision) = undo_revision {
+            undo::undo(driver, &paths.store.originals, revision, journal)?;
+        }
+        load_catalog(driver, &paths.store, journal)
+    })?;
+    catalog.installed = installed::scan(journal);
+    Ok(catalog)
+}
+
+#[tauri::command]
+pub async fn add_nvidia_game_rebar(
+    app: AppHandle,
+    request: AddGameRebarRequest,
+) -> CommandResult<GameRebarReceipt> {
+    let paths = Paths::of(&app).map_err(ApiError::from)?;
+    run(
+        paths,
+        "add_nvidia_game_rebar".into(),
+        move |paths, journal| {
+            require_administrator(inspect_access().is_elevated)?;
             with_driver(journal, |driver| {
-                load_catalog(driver, &paths.store, journal)
+                change(driver, Target::Add(&request), true, &paths.store, journal)
             })
         },
     )
@@ -259,10 +300,7 @@ pub async fn undo_nvidia_game_changes(
     let label = format!("undo_nvidia_game_changes revision={}", request.revision);
     run(paths, label, move |paths, journal| {
         require_administrator(inspect_access().is_elevated)?;
-        with_driver(journal, |driver| {
-            undo::undo(driver, &paths.store.originals, &request.revision, journal)?;
-            load_catalog(driver, &paths.store, journal)
-        })
+        catalog_with_installed(paths, journal, Some(&request.revision))
     })
     .await
 }
@@ -355,6 +393,7 @@ fn require_consent(request: &SetAllGamesRebarRequest) -> BackendResult<()> {
 #[derive(Clone, Copy, Debug)]
 enum Target<'a> {
     Game(&'a str),
+    Add(&'a AddGameRebarRequest),
     AllGames,
 }
 
@@ -362,6 +401,7 @@ impl fmt::Display for Target<'_> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Game(name) => write!(formatter, "game={name:?}"),
+            Self::Add(request) => write!(formatter, "add={:?}", request.name),
             Self::AllGames => formatter.write_str("all-programs"),
         }
     }
@@ -501,6 +541,7 @@ fn load_catalog<D: DrsDriver>(
         },
         all_games,
         games,
+        installed: Vec::new(),
         backup: read_backup(&store.backups, journal)?,
         skipped_profiles: skipped,
         log_path: journal.path().map(Path::to_path_buf),
@@ -533,23 +574,136 @@ fn read_game<S: DrsSession>(
     }))
 }
 
-fn resolve<S: DrsSession>(session: &mut S, target: Target<'_>) -> BackendResult<ProfileHandle> {
+impl AddGameRebarRequest {
+    fn validated(&self) -> BackendResult<Self> {
+        let name = self.name.trim();
+        if name.is_empty() || name.chars().count() > 200 || name.contains('\0') {
+            return Err(BackendError::NvidiaDriverSettings(
+                "a game name must be 1 to 200 characters without NUL".into(),
+            ));
+        }
+        if !(1..=16).contains(&self.executables.len()) {
+            return Err(BackendError::NvidiaDriverSettings(
+                "a game needs 1 to 16 executable names".into(),
+            ));
+        }
+        let mut executables = Vec::new();
+        for path in &self.executables {
+            let file = path.rsplit(['/', '\\']).next().unwrap_or_default();
+            let lower = file.to_lowercase();
+            if !lower.ends_with(".exe")
+                || lower.len() == 4
+                || file.contains(['\0', ':'])
+                || file.encode_utf16().count() > 255
+                || lower.encode_utf16().count() > 255
+            {
+                return Err(BackendError::NvidiaDriverSettings(
+                    "expected a nonempty .exe file name of at most 255 UTF-16 units".into(),
+                ));
+            }
+            if !executables.contains(&lower) {
+                executables.push(lower);
+            }
+        }
+        Ok(Self {
+            name: name.to_owned(),
+            executables,
+        })
+    }
+}
+
+struct Resolved {
+    handle: ProfileHandle,
+    name: String,
+    // On an existing profile only the matched application must be present. We never add
+    // the other requested executables to a profile that already belongs to someone else.
+    expected_apps: Vec<String>,
+    created: bool,
+}
+
+fn resolve<S: DrsSession>(session: &mut S, target: Target<'_>) -> BackendResult<Resolved> {
     let global = session.global_profile()?;
-    let Target::Game(name) = target else {
-        return Ok(global);
+    let mut expected_apps = Vec::new();
+    let handle = match target {
+        Target::AllGames => global,
+        Target::Game(name) => session.find_profile(name)?.ok_or_else(|| {
+            BackendError::NvidiaDriverSettings(format!("the driver has no profile named {name:?}"))
+        })?,
+        Target::Add(request) => {
+            let base = session.base_profile()?;
+            let mut found = None;
+            for app in &request.executables {
+                if let Some(profile) = session.find_application(app)?
+                    && profile != global
+                    && profile != base
+                    && found.is_none()
+                {
+                    found = Some(profile);
+                    expected_apps.push(app.clone());
+                }
+            }
+            let Some(profile) = found else {
+                return create_game(session, request);
+            };
+            profile
+        }
     };
-    let profile = session.find_profile(name)?.ok_or_else(|| {
-        BackendError::NvidiaDriverSettings(format!("the driver has no profile named {name:?}"))
-    })?;
-    // A game request never changes the all-programs profile, the base profile, or a global
-    // preset: those have no programs and change only through the consented all-games switch.
-    let info = session.profile_info(profile)?;
-    if info.name == session.profile_info(global)?.name || info.app_count == 0 {
+    let info = session.profile_info(handle)?;
+    if !matches!(target, Target::AllGames)
+        && (handle == global
+            || handle == session.base_profile()?
+            || info.name == session.profile_info(global)?.name
+            || info.app_count == 0)
+    {
         return Err(BackendError::NvidiaDriverSettings(format!(
-            "{name:?} has no programs; profiles that apply to all programs change only through the all-games switch"
+            "{:?} has no programs; profiles that apply to all programs change only through the all-games switch",
+            info.name
         )));
     }
-    Ok(profile)
+    Ok(Resolved {
+        handle,
+        name: info.name,
+        expected_apps,
+        created: false,
+    })
+}
+
+fn create_game<S: DrsSession>(
+    session: &mut S,
+    request: &AddGameRebarRequest,
+) -> BackendResult<Resolved> {
+    for suffix in 0..=20 {
+        let name = match suffix {
+            0 => request.name.clone(),
+            1 => format!("{} (NvStrapsReBar)", request.name),
+            n => format!("{} (NvStrapsReBar {n})", request.name),
+        };
+        if session.find_profile(&name)?.is_some() {
+            continue;
+        }
+        let handle = session.create_profile(&name)?;
+        for executable in &request.executables {
+            session.create_application(handle, executable)?;
+        }
+        return Ok(Resolved {
+            handle,
+            name,
+            expected_apps: request.executables.clone(),
+            created: true,
+        });
+    }
+    Err(BackendError::NvidiaDriverSettings(
+        "no available profile name after 20 suffixes".into(),
+    ))
+}
+
+fn same_applications(actual: &[String], expected: &[String]) -> bool {
+    let sorted = |apps: &[String]| {
+        let mut names: Vec<_> = apps.iter().map(|app| app.to_lowercase()).collect();
+        names.sort();
+        names
+    };
+    sorted(actual) == sorted(expected)
 }
 
 fn apply<S: DrsSession>(
@@ -585,6 +739,13 @@ fn change<D: DrsDriver>(
     store: &Store,
     journal: &Journal,
 ) -> BackendResult<GameRebarReceipt> {
+    let validated;
+    let target = if let Target::Add(request) = target {
+        validated = request.validated()?;
+        Target::Add(&validated)
+    } else {
+        target
+    };
     let version = driver.driver_version()?;
     journal.info(
         "change.start",
@@ -592,21 +753,23 @@ fn change<D: DrsDriver>(
     );
     let mut session = driver.open()?;
     let backup = ensure_backup(&mut session, &store.backups, version, journal)?;
-    let profile = resolve(&mut session, target)?;
+    let resolved = resolve(&mut session, target)?;
+    let profile = resolved.handle;
     let settings = session.rebar_settings(profile)?;
-    // The earlier values are on disk before anything changes in the driver.
-    let name = match target {
-        Target::Game(name) => name.to_owned(),
-        Target::AllGames => session.profile_info(profile)?.name,
-    };
-    undo::record(
-        &store.originals,
-        &name,
-        matches!(target, Target::AllGames),
-        &settings,
-        version,
-        journal,
-    )?;
+    let all_programs = matches!(target, Target::AllGames);
+    // Existing settings are recorded before the first write. New profiles are still private
+    // to this session; record them only once all staged writes have succeeded.
+    if !resolved.created {
+        undo::record(
+            &store.originals,
+            &resolved.name,
+            all_programs,
+            &settings,
+            None,
+            version,
+            journal,
+        )?;
+    }
     journal.info(
         "change.before",
         format_args!(
@@ -654,11 +817,72 @@ fn change<D: DrsDriver>(
         );
         return Err(BackendError::NvidiaDriverReadback);
     }
-    session.save()?;
+    if resolved.created {
+        undo::record(
+            &store.originals,
+            &resolved.name,
+            false,
+            &settings,
+            Some(&resolved.expected_apps),
+            version,
+            journal,
+        )?;
+    }
+    if let Err(error) = session.save() {
+        if resolved.created {
+            undo::forget_creation(&store.originals, &resolved.name, journal)?;
+        }
+        return Err(error.into());
+    }
     drop(session);
 
     let mut fresh = driver.open()?;
-    let profile = resolve(&mut fresh, target)?;
+    let profile = if all_programs {
+        fresh.global_profile()?
+    } else {
+        let Some(profile) = fresh.find_profile(&resolved.name)? else {
+            journal.error(
+                "change.readback",
+                format_args!("profile {:?} missing", resolved.name),
+            );
+            if resolved.created {
+                undo::forget_creation(&store.originals, &resolved.name, journal)?;
+            }
+            return Err(BackendError::NvidiaDriverReadback);
+        };
+        let info = fresh.profile_info(profile)?;
+        if profile == fresh.global_profile()?
+            || profile == fresh.base_profile()?
+            || info.app_count == 0
+        {
+            return Err(BackendError::NvidiaDriverReadback);
+        }
+        if !resolved.expected_apps.is_empty() {
+            let apps = fresh.applications(profile, info.app_count)?;
+            let matches = if resolved.created {
+                !info.predefined
+                    && info.app_count as usize == resolved.expected_apps.len()
+                    && same_applications(&apps, &resolved.expected_apps)
+            } else {
+                apps.iter().any(|app| {
+                    app.rsplit(['/', '\\'])
+                        .next()
+                        .is_some_and(|file| file.to_lowercase() == resolved.expected_apps[0])
+                })
+            };
+            if !matches {
+                journal.error(
+                    "change.readback",
+                    format_args!(
+                        "profile {:?} expected {:?}, got {apps:?}",
+                        resolved.name, resolved.expected_apps
+                    ),
+                );
+                return Err(BackendError::NvidiaDriverReadback);
+            }
+        }
+        profile
+    };
     let read_back = fresh.rebar_settings(profile)?;
     let state = rebar_state(&read_back, version);
     let line = format!(
@@ -672,10 +896,7 @@ fn change<D: DrsDriver>(
     }
     journal.info("change.readback", &line);
     Ok(GameRebarReceipt {
-        profile_name: match target {
-            Target::Game(name) => Some(name.to_owned()),
-            Target::AllGames => None,
-        },
+        profile_name: (!all_programs).then_some(resolved.name),
         state,
         backup,
         undo: undo::summary(&store.originals, journal),
@@ -856,10 +1077,10 @@ mod tests {
     const DRIVER: u32 = 61_664;
     static TEST_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
-    struct TestDirectory(PathBuf);
+    pub(super) struct TestDirectory(pub(super) PathBuf);
 
     impl TestDirectory {
-        fn new() -> Self {
+        pub(super) fn new() -> Self {
             let path = std::env::temp_dir().join(format!(
                 "nvstraps-driver-settings-{}-{}-{}",
                 std::process::id(),
@@ -1159,6 +1380,240 @@ mod tests {
         )
         .unwrap_err();
         assert!(matches!(error, BackendError::NvidiaDriverReadback));
+    }
+
+    fn request(name: &str, apps: &[&str]) -> AddGameRebarRequest {
+        AddGameRebarRequest {
+            name: name.into(),
+            executables: apps.iter().map(|app| (*app).into()).collect(),
+        }
+    }
+
+    #[test]
+    fn adding_an_unknown_game_backs_up_first_and_verifies_a_new_session() {
+        let driver = FakeDriver::new(sample_db(), DRIVER);
+        let original = driver.system.borrow().clone();
+        let directory = TestDirectory::new();
+        let store = Store::under(&directory.0);
+        let journal = Journal::memory();
+        let add = request(
+            "  Chrono Ark ",
+            &[r"D:\Steam\ChronoArk.EXE", "bin/other.exe", "OTHER.exe"],
+        );
+        let receipt = change(
+            &LoggedDriver::new(&driver, &journal),
+            Target::Add(&add),
+            true,
+            &store,
+            &journal,
+        )
+        .unwrap();
+        assert_eq!(receipt.profile_name.as_deref(), Some("Chrono Ark"));
+        assert!(receipt.state.on && receipt.state.changed);
+        assert_eq!(
+            fs::read_to_string(receipt.backup.path).unwrap(),
+            format!("{original:?}")
+        );
+        let catalog = load_catalog(&driver, &store, &journal).unwrap();
+        let added = game(&catalog, "Chrono Ark");
+        assert_eq!(added.apps, ["chronoark.exe", "other.exe"]);
+        assert_eq!(added.state, receipt.state);
+        let summary = receipt.undo.unwrap();
+        assert_eq!(summary.profiles, 1);
+        let log = journal.lines().join("\n");
+        assert!(log.find("backup.created").unwrap() < log.find("drs.create_profile").unwrap());
+        // Subsequent switches do not replace the deletion record. Case and order do not matter.
+        change(&driver, Target::Game("Chrono Ark"), false, &store, &journal).unwrap();
+        driver.system.borrow_mut().profiles.last_mut().unwrap().apps =
+            vec!["OTHER.exe".into(), "ChronoArk.exe".into()];
+        undo::undo(&driver, &store.originals, &summary.revision, &journal).unwrap();
+        assert_eq!(*driver.system.borrow(), original);
+        assert!(undo::summary(&store.originals, &journal).is_none());
+    }
+
+    #[test]
+    fn adding_a_known_executable_changes_its_existing_profile_only() {
+        let driver = FakeDriver::new(sample_db(), DRIVER);
+        let directory = TestDirectory::new();
+        let store = Store::under(&directory.0);
+        let journal = Journal::memory();
+        let add = request("Other title", &["missing.exe", "EldenRing.EXE", "cs2.exe"]);
+        let receipt = change(&driver, Target::Add(&add), true, &store, &journal).unwrap();
+        assert_eq!(receipt.profile_name.as_deref(), Some("Elden Ring"));
+        assert!(receipt.state.on);
+        assert_eq!(
+            driver.system.borrow().profiles.len(),
+            sample_db().profiles.len()
+        );
+        assert_eq!(
+            driver.system.borrow().profiles[2].apps,
+            sample_db().profiles[2].apps
+        );
+        undo::undo(
+            &driver,
+            &store.originals,
+            &receipt.undo.unwrap().revision,
+            &journal,
+        )
+        .unwrap();
+        assert_eq!(*driver.system.borrow(), sample_db());
+    }
+
+    #[test]
+    fn profile_name_collisions_get_a_suffix_then_stop_at_twenty() {
+        let driver = FakeDriver::new(sample_db(), DRIVER);
+        let directory = TestDirectory::new();
+        let store = Store::under(&directory.0);
+        let journal = Journal::memory();
+        let add = request("Elden Ring", &["unrelated.exe"]);
+        let receipt = change(&driver, Target::Add(&add), true, &store, &journal).unwrap();
+        assert_eq!(
+            receipt.profile_name.as_deref(),
+            Some("Elden Ring (NvStrapsReBar)")
+        );
+        for n in 2..=20 {
+            driver.system.borrow_mut().profiles.push(fake::FakeProfile {
+                name: format!("Elden Ring (NvStrapsReBar {n})"),
+                ..Default::default()
+            });
+        }
+        let add = request("Elden Ring", &["other.exe"]);
+        assert!(matches!(
+            change(&driver, Target::Add(&add), true, &store, &journal),
+            Err(BackendError::NvidiaDriverSettings(_))
+        ));
+    }
+
+    #[test]
+    fn invalid_add_requests_are_refused_before_a_write() {
+        let directory = TestDirectory::new();
+        let driver = FakeDriver::new(sample_db(), DRIVER);
+        for add in [
+            request("  ", &["game.exe"]),
+            request("bad\0name", &["game.exe"]),
+            request(&"a".repeat(201), &["game.exe"]),
+            request("Game", &[]),
+            request("Game", &["game.exe"; 17]),
+            request("Game", &[""]),
+            request("Game", &[".exe"]),
+            request("Game", &["dir.exe/"]),
+            request("Game", &["bin\\"]),
+            request("Game", &["game.exe", "bad.dll"]),
+            request("Game", &["bad\0name.exe"]),
+            request("Game", &["stream:alt.exe"]),
+            request("Game", &[&format!("{}.exe", "𐐀".repeat(126))]),
+        ] {
+            let result = change(
+                &driver,
+                Target::Add(&add),
+                true,
+                &Store::under(&directory.0),
+                &Journal::memory(),
+            );
+            assert!(
+                matches!(result, Err(BackendError::NvidiaDriverSettings(_))),
+                "{add:?}"
+            );
+        }
+        assert!(!directory.0.exists());
+        assert!(
+            request(&"한".repeat(200), &[&format!("{}.EXE", "a".repeat(251))])
+                .validated()
+                .is_ok()
+        );
+        assert!(request("Game", &["game.exe"; 16]).validated().is_ok());
+    }
+
+    #[test]
+    fn undo_leaves_a_created_profile_with_changed_applications_untouched() {
+        for apps in [vec![], vec!["other.exe"], vec!["game.exe", "other.exe"]] {
+            let driver = FakeDriver::new(sample_db(), DRIVER);
+            let directory = TestDirectory::new();
+            let store = Store::under(&directory.0);
+            let journal = Journal::memory();
+            let add = request("Game", &["game.exe"]);
+            let receipt = change(&driver, Target::Add(&add), true, &store, &journal).unwrap();
+            driver.system.borrow_mut().profiles.last_mut().unwrap().apps =
+                apps.into_iter().map(String::from).collect();
+            let before = driver.system.borrow().clone();
+            undo::undo(
+                &driver,
+                &store.originals,
+                &receipt.undo.unwrap().revision,
+                &journal,
+            )
+            .unwrap();
+            assert_eq!(*driver.system.borrow(), before);
+            assert!(
+                journal
+                    .lines()
+                    .iter()
+                    .any(|line| line.contains("applications changed"))
+            );
+        }
+    }
+
+    #[test]
+    fn undo_keeps_the_creation_record_until_deletion_is_verified() {
+        let driver = FakeDriver::new(sample_db(), DRIVER);
+        let directory = TestDirectory::new();
+        let store = Store::under(&directory.0);
+        let journal = Journal::memory();
+        let add = request("Game", &["game.exe"]);
+        let summary = change(&driver, Target::Add(&add), true, &store, &journal)
+            .unwrap()
+            .undo
+            .unwrap();
+        driver.ignore_saves.set(true);
+        assert!(matches!(
+            undo::undo(&driver, &store.originals, &summary.revision, &journal),
+            Err(BackendError::NvidiaDriverReadback)
+        ));
+        assert_eq!(undo_summary(&directory), summary);
+        driver.ignore_saves.set(false);
+        undo::undo(&driver, &store.originals, &summary.revision, &journal).unwrap();
+        assert_eq!(*driver.system.borrow(), sample_db());
+    }
+
+    #[test]
+    fn a_dropped_or_refused_save_leaves_no_creation_record() {
+        let driver = FakeDriver::new(sample_db(), DRIVER);
+        let directory = TestDirectory::new();
+        let store = Store::under(&directory.0);
+        let journal = Journal::memory();
+        let earlier = change(&driver, Target::Game("Elden Ring"), true, &store, &journal)
+            .unwrap()
+            .undo;
+        let before = driver.system.borrow().clone();
+        let add = request("Game", &["game.exe"]);
+        driver.ignore_saves.set(true);
+        assert!(matches!(
+            change(&driver, Target::Add(&add), true, &store, &journal),
+            Err(BackendError::NvidiaDriverReadback)
+        ));
+        assert_eq!(undo::summary(&store.originals, &journal), earlier);
+        driver.administrator.set(false);
+        assert!(matches!(
+            change(&driver, Target::Add(&add), true, &store, &journal),
+            Err(BackendError::AdministratorRequired(_))
+        ));
+        assert_eq!(undo::summary(&store.originals, &journal), earlier);
+        assert_eq!(*driver.system.borrow(), before);
+    }
+
+    #[test]
+    fn an_application_error_never_saves_a_partially_created_profile_or_modifies_the_base() {
+        let mut db = sample_db();
+        db.global = 4;
+        db.profiles[0].apps.push("base.exe".into());
+        let driver = FakeDriver::new(db.clone(), DRIVER);
+        let directory = TestDirectory::new();
+        let store = Store::under(&directory.0);
+        let journal = Journal::memory();
+        let add = request("Game", &["ok.exe", "base.exe"]);
+        assert!(change(&driver, Target::Add(&add), true, &store, &journal).is_err());
+        assert_eq!(*driver.system.borrow(), db);
+        assert!(!store.originals.exists());
     }
 
     #[test]

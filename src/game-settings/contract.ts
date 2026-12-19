@@ -16,6 +16,12 @@ export type GameProfile = {
         state: RebarState;
 };
 
+export type InstalledGame = {
+        name: string;
+        source: "steam" | "epic" | "gog";
+        executables: string[];
+};
+
 export type DriverSettingsBackup = {
         path: string;
         sha256: string;
@@ -28,6 +34,7 @@ export type GameSettingsCatalog = {
         driver: { version: string; appSetting: boolean };
         allGames: RebarState;
         games: GameProfile[];
+        installed: InstalledGame[];
         backup: DriverSettingsBackup | null;
         /** Profiles the driver refused to read; each one has a line in the log. */
         skippedProfiles: number;
@@ -55,6 +62,7 @@ export type GameRebarReceipt = {
 
 export interface GameSettingsBridge {
         load(): Promise<GameSettingsCatalog>;
+        addGame(name: string, executables: string[]): Promise<GameRebarReceipt>;
         setGame(profileName: string, on: boolean): Promise<GameRebarReceipt>;
         setAllGames(on: boolean, consented: boolean): Promise<GameRebarReceipt>;
         undo(revision: string): Promise<GameSettingsCatalog>;
