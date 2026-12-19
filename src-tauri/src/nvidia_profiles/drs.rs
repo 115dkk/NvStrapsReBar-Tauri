@@ -68,6 +68,11 @@ pub trait DrsSession {
     fn profile_info(&mut self, profile: ProfileHandle) -> DrsResult<ProfileInfo>;
     fn applications(&mut self, profile: ProfileHandle, count: u32) -> DrsResult<Vec<String>>;
     fn find_profile(&mut self, name: &str) -> DrsResult<Option<ProfileHandle>>;
+    fn find_application(&mut self, name: &str) -> DrsResult<Option<ProfileHandle>>;
+    fn create_profile(&mut self, name: &str) -> DrsResult<ProfileHandle>;
+    fn create_application(&mut self, profile: ProfileHandle, name: &str) -> DrsResult<()>;
+    fn delete_profile(&mut self, profile: ProfileHandle) -> DrsResult<()>;
+    fn base_profile(&mut self) -> DrsResult<ProfileHandle>;
     fn global_profile(&mut self) -> DrsResult<ProfileHandle>;
     fn setting(&mut self, profile: ProfileHandle, id: u32) -> DrsResult<Option<Setting>>;
     fn set_setting(&mut self, profile: ProfileHandle, id: u32, value: &Value) -> DrsResult<()>;

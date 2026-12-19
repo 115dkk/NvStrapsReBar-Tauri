@@ -621,12 +621,18 @@ export const messages = {
         "ui.allGamesDialogDetail": { en: "Every game without its own setting uses Resizable BAR. Turn it off here for any game that slows down or stops responding.", ko: "따로 정한 값이 없는 게임은 모두 Resizable BAR를 씁니다. 느려지거나 멈추는 게임은 이 화면에서 따로 끄세요." },
         "ui.allGamesTurnOn": { en: "Turn on for all", ko: "모두 켜기" },
         "ui.gamesChangedTitle": { en: "Games changed on this PC", ko: "이 PC에서 바꾼 게임" },
+        "ui.gamesInstalledTitle": { en: "Games installed on this PC", ko: "이 PC에 설치된 게임" },
+        "ui.gamesShowAllInstalled": { en: "Show {count} more", ko: "{count}개 더 보기" },
+        "ui.gameNoDriverProfile": { en: "Not in the driver's list", ko: "드라이버 목록에 없음" },
+        "ui.gamesAddByFile": { en: "Choose a program file", ko: "실행 파일 고르기" },
+        "ui.gamesAddByFileDetail": { en: "A game that is not listed can be added by its program file (.exe).", ko: "목록에 없는 게임은 실행 파일(.exe)을 골라 추가할 수 있습니다." },
+        "ui.dialogChooseGameFile": { en: "Choose the game's program file", ko: "게임의 실행 파일을 고르세요" },
         "ui.findGame": { en: "Find a game", ko: "게임 찾기" },
         "ui.findGamePlaceholder": { en: "Game or program name", ko: "게임 이름이나 실행 파일 이름" },
-        "ui.gamesInDriver": { en: "{count} games in driver {version}", ko: "드라이버 {version}에 등록된 게임 {count}개" },
+        "ui.gamesInDriver": { en: "Driver {version} lists {count} games. Installed games it does not list are searched too.", ko: "드라이버 {version}에 등록된 게임 {count}개와, 등록되지 않은 설치된 게임을 함께 찾습니다." },
         "ui.gamesFound": { en: "{count} found", ko: "{count}개 찾음" },
         "ui.gamesShownOf": { en: "Showing {shown} of {total}", ko: "{total}개 중 {shown}개 표시" },
-        "ui.gamesNoMatch": { en: "For a game not on the list, turn on All games.", ko: "목록에 없는 게임은 ‘모든 게임’을 켜서 적용하세요." },
+        "ui.gamesNoMatch": { en: "No game matches. Choose its program file below to add it.", ko: "찾는 게임이 없습니다. 아래에서 게임의 실행 파일을 골라 추가하세요." },
         "ui.gameAppsMore": { en: "{app} and {count} more", ko: "{app} 외 {count}개" },
         "ui.gameSourceThisPc": { en: "Changed on this PC", ko: "이 PC에서 바꿈" },
         "ui.gameSourceNvidia": { en: "NVIDIA default", ko: "NVIDIA 기본값" },
@@ -639,7 +645,7 @@ export const messages = {
         "ui.gamesUndoCount": { en: "Profiles changed on this PC: {count}", ko: "이 PC에서 바꾼 프로필 {count}개" },
         "ui.gamesUndoFirst": { en: "The first change saves the earlier values and a full copy of the NVIDIA driver settings first.", ko: "처음 바꿀 때 바꾸기 전 값과 NVIDIA 드라이버 설정 전체 사본을 먼저 저장합니다." },
         "ui.gamesUndoDialogTitle": { en: "Restore the earlier values", ko: "바꾸기 전 값으로 되돌리기" },
-        "ui.gamesUndoDialogDetail": { en: "The Resizable BAR values of the profiles changed on this PC ({count}) return to what they were before the app first changed them. Other NVIDIA settings stay as they are.", ko: "이 PC에서 바꾼 프로필 {count}개의 Resizable BAR 값이 앱이 처음 바꾸기 전 값으로 돌아갑니다. 다른 NVIDIA 설정은 그대로 둡니다." },
+        "ui.gamesUndoDialogDetail": { en: "The Resizable BAR values of the profiles changed on this PC ({count}) return to what they were before the app first changed them. Profiles the app made for unlisted games are deleted. Other NVIDIA settings stay as they are.", ko: "이 PC에서 바꾼 프로필 {count}개의 Resizable BAR 값이 앱이 처음 바꾸기 전 값으로 돌아갑니다. 목록에 없던 게임에 앱이 만든 프로필은 지웁니다. 다른 NVIDIA 설정은 그대로 둡니다." },
         "ui.gamesUndone": { en: "Earlier values restored", ko: "바꾸기 전 값으로 되돌림" },
         "ui.gamesCopyName": { en: "Full copy of the NVIDIA driver settings", ko: "NVIDIA 드라이버 설정 전체 사본" },
         "ui.gamesBackupSummary": { en: "Undo and diagnostic log", ko: "되돌리기와 진단 기록" },
@@ -967,6 +973,7 @@ export type MessageParameters = {
         "ui.doneSizeSource": { version: string };
         "ui.gamesInDriver": { count: string; version: string };
         "ui.gamesFound": { count: string };
+        "ui.gamesShowAllInstalled": { count: string };
         "ui.gamesShownOf": { shown: string; total: string };
         "ui.gameAppsMore": { app: string; count: number };
         "ui.gameTurnedOn": { game: string };

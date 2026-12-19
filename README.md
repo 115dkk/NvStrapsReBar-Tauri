@@ -125,8 +125,10 @@ system boots afterwards.
 
 Run `nvidia-smi -q -d memory`, or just look at the app's home screen: an expanded GPU shows its
 new BAR size in green. The NVIDIA driver applies Resizable BAR per application. **Turn on for each
-game** lists the driver's game profiles: search for a game and flip its switch, or turn on
-**All games** for every game without its own setting. Each profile's earlier values are recorded
+game** lists the games installed on this PC through Steam, Epic Games and GOG first, and searches
+the driver's game profiles. A game the driver has no profile for gets one when you turn it on, and a
+game on no list can be added by its program file. **All games** covers every game without its own
+setting. Each profile's earlier values are recorded
 the first time the app changes it, and the same screen puts them back without touching other
 NVIDIA settings, even after a driver update. Changes apply the next time a game starts and
 need the app to run as administrator. The setting IDs come from

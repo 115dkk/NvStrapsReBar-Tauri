@@ -132,6 +132,83 @@ fn switch(paths: &Paths, journal: &Journal, target: Target<'_>, on: bool) -> Bac
 }
 
 #[test]
+#[ignore = "creates and deletes a test profile; needs administrator rights and NVSTRAPS_DRIVER_WRITE=1"]
+fn the_installed_driver_creates_a_game_profile() {
+    assert_eq!(env::var("NVSTRAPS_DRIVER_WRITE").as_deref(), Ok("1"));
+    assert!(inspect_access().is_elevated, "run elevated");
+    let directory = super::tests::TestDirectory::new();
+    let store = Store::under(&directory.0);
+    let journal = Journal::memory();
+    let name = format!("nvstrapsrebar-selftest-{}", std::process::id());
+    let exe = format!("{name}.exe");
+
+    struct Cleanup<'a, D: DrsDriver> {
+        driver: &'a D,
+        name: &'a str,
+        exe: &'a str,
+    }
+    impl<D: DrsDriver> Cleanup<'_, D> {
+        fn remove(&self) -> BackendResult<()> {
+            let mut session = self.driver.open()?;
+            if let Some(profile) = session.find_profile(self.name)? {
+                let info = session.profile_info(profile)?;
+                if !info.predefined
+                    && info.app_count == 1
+                    && profile != session.global_profile()?
+                    && profile != session.base_profile()?
+                    && session
+                        .applications(profile, 1)?
+                        .first()
+                        .is_some_and(|app| app.eq_ignore_ascii_case(self.exe))
+                {
+                    session.delete_profile(profile)?;
+                    session.save()?;
+                }
+            }
+            Ok(())
+        }
+    }
+    impl<D: DrsDriver> Drop for Cleanup<'_, D> {
+        fn drop(&mut self) {
+            if let Err(error) = self.remove() {
+                eprintln!("could not remove {:?}: {error}", self.name);
+            }
+        }
+    }
+
+    with_driver(&journal, |driver| {
+        let mut before = driver.open()?;
+        assert!(before.find_profile(&name)?.is_none());
+        assert!(before.find_application(&exe)?.is_none());
+        drop(before);
+        let cleanup = Cleanup {
+            driver,
+            name: &name,
+            exe: &exe,
+        };
+        let add = super::AddGameRebarRequest {
+            name: name.clone(),
+            executables: vec![exe.clone()],
+        };
+        let receipt = change(driver, Target::Add(&add), true, &store, &journal)?;
+        assert_eq!(receipt.profile_name.as_ref(), Some(&name));
+        let mut fresh = driver.open()?;
+        let profile = fresh
+            .find_application(&exe)?
+            .expect("test application exists");
+        assert_eq!(fresh.profile_info(profile)?.name, name);
+        assert!(super::rebar_state(&fresh.rebar_settings(profile)?, driver.driver_version()?).on);
+        drop(fresh);
+        drop(cleanup);
+        let mut after = driver.open()?;
+        assert!(after.find_profile(&name)?.is_none());
+        assert!(after.find_application(&exe)?.is_none());
+        Ok(())
+    })
+    .expect("profile creation and cleanup succeed");
+}
+
+#[test]
 #[ignore = "changes NVIDIA driver profiles; needs administrator rights and NVSTRAPS_DRIVER_WRITE=1"]
 fn the_installed_driver_gives_nvidia_values_back() {
     assert_eq!(

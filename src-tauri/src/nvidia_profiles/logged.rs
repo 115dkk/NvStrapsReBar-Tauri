@@ -137,6 +137,51 @@ impl<S: DrsSession> DrsSession for LoggedSession<'_, S> {
         result
     }
 
+    fn find_application(&mut self, name: &str) -> DrsResult<Option<ProfileHandle>> {
+        failed(
+            self.journal,
+            "drs.find_application",
+            format_args!("name={name:?}"),
+            self.inner.find_application(name),
+        )
+    }
+
+    fn create_profile(&mut self, name: &str) -> DrsResult<ProfileHandle> {
+        changed(
+            self.journal,
+            "drs.create_profile",
+            format_args!("name={name:?}"),
+            self.inner.create_profile(name),
+        )
+    }
+
+    fn create_application(&mut self, profile: ProfileHandle, name: &str) -> DrsResult<()> {
+        changed(
+            self.journal,
+            "drs.create_application",
+            format_args!("profile={:#x} name={name:?}", profile.0),
+            self.inner.create_application(profile, name),
+        )
+    }
+
+    fn delete_profile(&mut self, profile: ProfileHandle) -> DrsResult<()> {
+        changed(
+            self.journal,
+            "drs.delete_profile",
+            format_args!("profile={:#x}", profile.0),
+            self.inner.delete_profile(profile),
+        )
+    }
+
+    fn base_profile(&mut self) -> DrsResult<ProfileHandle> {
+        failed(
+            self.journal,
+            "drs.base_profile",
+            format_args!(""),
+            self.inner.base_profile(),
+        )
+    }
+
     fn global_profile(&mut self) -> DrsResult<ProfileHandle> {
         failed(
             self.journal,

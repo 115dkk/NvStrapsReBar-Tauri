@@ -49,6 +49,9 @@ const fixtures: Fixture[] = [
         { name: "VALORANT", apps: ["VALORANT-Win64-Shipping.exe"] },
 ];
 
+const created: Fixture[] = [];
+const profiles = () => [...fixtures, ...created];
+
 let allGamesOn: boolean | null = null;
 let userValues = new Map<string, boolean>();
 let backup: DriverSettingsBackup | null = null;
@@ -92,7 +95,12 @@ const gameState = (fixture: Fixture): RebarState => {
 const catalog = (): GameSettingsCatalog => ({
         driver: { version: "616.64", appSetting: true },
         allGames: allGamesState(),
-        games: fixtures.map((fixture): GameProfile => ({ name: fixture.name, apps: [...fixture.apps], state: gameState(fixture) })),
+        installed: [
+                { name: "Chrono Ark", source: "steam", executables: ["ChronoArk.exe"] },
+                { name: "Cyberpunk 2077", source: "gog", executables: ["Cyberpunk2077.exe"] },
+                { name: "Hades II", source: "steam", executables: ["Hades2.exe"] },
+        ],
+        games: profiles().map((fixture): GameProfile => ({ name: fixture.name, apps: [...fixture.apps], state: gameState(fixture) })),
         backup: backup && { ...backup },
         skippedProfiles: previewState() === "partial" ? 3 : 0,
         logPath: LOG_PATH,
@@ -122,10 +130,22 @@ const write = async (): Promise<DriverSettingsBackup> => {
 };
 
 export const resetPreviewGameSettings = () => {
+        created.length = 0;
         allGamesOn = null;
         userValues = new Map();
         backup = null;
         originals = new Map();
+};
+
+const saveGame = (fixture: Fixture, on: boolean, saved: DriverSettingsBackup): GameRebarReceipt => {
+        if (previewState() === "readback-fails") {
+                throw failure("nvidia_driver_readback_mismatch", "the NVIDIA driver did not keep the requested Resizable BAR value");
+        }
+        const profileName = fixture.name;
+        record(profileName, userValues.get(profileName));
+        userValues.delete(profileName);
+        if (on || gameState(fixture).on) userValues.set(profileName, on);
+        return { profileName, state: gameState(fixture), backup: saved, undo: undoSummary() };
 };
 
 export const previewGameSettingsBridge: GameSettingsBridge = {
@@ -134,19 +154,33 @@ export const previewGameSettingsBridge: GameSettingsBridge = {
                 if (previewState() === "unavailable") throw failure("nvidia_driver_unavailable", "nvapi64.dll returned NvAPI status -2");
                 return catalog();
         },
-        setGame: async (profileName, on): Promise<GameRebarReceipt> => {
-                const fixture = fixtures.find((game) => game.name === profileName);
-                if (!fixture) throw failure("nvidia_driver_settings_failed", `the driver has no profile named "${profileName}"`);
-                const saved = await write();
-                record(profileName, userValues.get(profileName));
-                const before = new Map(userValues);
-                userValues.delete(profileName);
-                if (on || gameState(fixture).on) userValues.set(profileName, on);
-                if (previewState() === "readback-fails") {
-                        userValues = before;
-                        throw failure("nvidia_driver_readback_mismatch", "the NVIDIA driver did not keep the requested Resizable BAR value");
+        addGame: async (name, executables) => {
+                const title = name.trim();
+                const apps = [...new Set(executables.map((path) => path.split(/[\\/]/).at(-1)!.toLowerCase()))];
+                if (!title || title.includes("\0") || [...title].length > 200 || !apps.length || executables.length > 16 ||
+                        apps.some((app) => app.length <= 4 || app.length > 255 || !app.endsWith(".exe") || /[:\0]/.test(app))) {
+                        throw failure("nvidia_driver_settings_failed", "invalid name or executables");
                 }
-                return { profileName, state: gameState(fixture), backup: saved, undo: undoSummary() };
+                const saved = await write();
+                const games = profiles();
+                for (const app of apps) {
+                        const existing = games.find((game) => game.apps.some((file) => file.toLowerCase() === app));
+                        if (existing) return saveGame(existing, true, saved);
+                }
+                for (let i = 0; i <= 20; ++i) {
+                        const profileName = i === 0 ? title : `${title} (NvStrapsReBar${i > 1 ? ` ${i}` : ""})`;
+                        if (games.some((game) => game.name.toLowerCase() === profileName.toLowerCase())) continue;
+                        const fixture = { name: profileName, apps };
+                        const receipt = saveGame(fixture, true, saved);
+                        created.push(fixture);
+                        return receipt;
+                }
+                throw failure("nvidia_driver_settings_failed", "no available profile name after 20 suffixes");
+        },
+        setGame: async (profileName, on) => {
+                const fixture = profiles().find((game) => game.name === profileName);
+                if (!fixture) throw failure("nvidia_driver_settings_failed", `the driver has no profile named "${profileName}"`);
+                return saveGame(fixture, on, await write());
         },
         setAllGames: async (on, consented): Promise<GameRebarReceipt> => {
                 if (on && !consented) throw failure("nvidia_driver_settings_failed", "turning Resizable BAR on for all programs needs the user's consent");
@@ -165,6 +199,8 @@ export const previewGameSettingsBridge: GameSettingsBridge = {
                         else if (value === undefined || value === null) userValues.delete(key);
                         else userValues.set(key, value);
                 }
+                for (const fixture of created) originals.delete(fixture.name);
+                created.length = 0;
                 return catalog();
         },
 };

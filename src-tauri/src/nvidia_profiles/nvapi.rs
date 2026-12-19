@@ -25,6 +25,9 @@ use super::{
 const NVAPI_OK: i32 = 0;
 const NVAPI_INVALID_ARGUMENT: i32 = -5;
 
+// NVIDIA/nvapi, nvapi_lite_common.h: NVAPI_EXECUTABLE_NOT_FOUND = -166.
+const NVAPI_EXECUTABLE_NOT_FOUND: i32 = -166;
+
 const UNICODE_STRING_MAX: usize = 2048;
 const BINARY_DATA_MAX: usize = 4096;
 /// The value unions hold at most an `NVDRS_BINARY_SETTING`: a length and 4096 bytes.
@@ -143,6 +146,11 @@ type SessionFn = unsafe extern "C" fn(Handle) -> i32;
 type SessionFileFn = unsafe extern "C" fn(Handle, *const u16) -> i32;
 type GlobalProfileFn = unsafe extern "C" fn(Handle, *mut Handle) -> i32;
 type FindProfileFn = unsafe extern "C" fn(Handle, *const u16, *mut Handle) -> i32;
+type CreateProfileFn = unsafe extern "C" fn(Handle, *mut NvdrsProfile, *mut Handle) -> i32;
+type DeleteProfileFn = unsafe extern "C" fn(Handle, Handle) -> i32;
+type CreateApplicationFn = unsafe extern "C" fn(Handle, Handle, *mut NvdrsApplication) -> i32;
+type FindApplicationFn =
+    unsafe extern "C" fn(Handle, *const u16, *mut Handle, *mut NvdrsApplication) -> i32;
 type EnumProfilesFn = unsafe extern "C" fn(Handle, u32, *mut Handle) -> i32;
 type ProfileInfoFn = unsafe extern "C" fn(Handle, Handle, *mut NvdrsProfile) -> i32;
 type EnumApplicationsFn =
@@ -164,6 +172,11 @@ const DRS_SAVE_SETTINGS: u32 = 0xFCBC_7E14;
 const DRS_SAVE_SETTINGS_TO_FILE: u32 = 0x2BE2_5DF8;
 const DRS_GET_CURRENT_GLOBAL_PROFILE: u32 = 0x617B_FF9F;
 const DRS_FIND_PROFILE_BY_NAME: u32 = 0x7E4A_9A0B;
+const DRS_GET_BASE_PROFILE: u32 = 0xDA84_66A0; // nvapi_interface.h: NvAPI_DRS_GetBaseProfile
+const DRS_CREATE_PROFILE: u32 = 0xCC17_6068; // nvapi_interface.h: NvAPI_DRS_CreateProfile
+const DRS_DELETE_PROFILE: u32 = 0x1709_3206; // nvapi_interface.h: NvAPI_DRS_DeleteProfile
+const DRS_CREATE_APPLICATION: u32 = 0x4347_A9DE; // nvapi_interface.h: NvAPI_DRS_CreateApplication
+const DRS_FIND_APPLICATION_BY_NAME: u32 = 0xEEE5_66B2; // nvapi_interface.h: NvAPI_DRS_FindApplicationByName
 const DRS_ENUM_PROFILES: u32 = 0xBC37_1EE0;
 const DRS_GET_PROFILE_INFO: u32 = 0x61CD_6FD6;
 const DRS_ENUM_APPLICATIONS: u32 = 0x7FA2_173A;
@@ -203,6 +216,11 @@ pub struct NvApi {
     save_settings_to_file: SessionFileFn,
     current_global_profile: GlobalProfileFn,
     find_profile_by_name: FindProfileFn,
+    base_profile: GlobalProfileFn,
+    create_profile: CreateProfileFn,
+    delete_profile: DeleteProfileFn,
+    create_application: CreateApplicationFn,
+    find_application_by_name: FindApplicationFn,
     enum_profiles: EnumProfilesFn,
     profile_info: ProfileInfoFn,
     enum_applications: EnumApplicationsFn,
@@ -347,6 +365,31 @@ impl NvApi {
                     query,
                     DRS_FIND_PROFILE_BY_NAME,
                     "NvAPI_DRS_FindProfileByName",
+                )?,
+                base_profile: resolve_function(
+                    query,
+                    DRS_GET_BASE_PROFILE,
+                    "NvAPI_DRS_GetBaseProfile",
+                )?,
+                create_profile: resolve_function(
+                    query,
+                    DRS_CREATE_PROFILE,
+                    "NvAPI_DRS_CreateProfile",
+                )?,
+                delete_profile: resolve_function(
+                    query,
+                    DRS_DELETE_PROFILE,
+                    "NvAPI_DRS_DeleteProfile",
+                )?,
+                create_application: resolve_function(
+                    query,
+                    DRS_CREATE_APPLICATION,
+                    "NvAPI_DRS_CreateApplication",
+                )?,
+                find_application_by_name: resolve_function(
+                    query,
+                    DRS_FIND_APPLICATION_BY_NAME,
+                    "NvAPI_DRS_FindApplicationByName",
                 )?,
                 enum_profiles: resolve_function(
                     query,
@@ -631,6 +674,63 @@ impl DrsSession for NvapiSession<'_> {
             NVAPI_PROFILE_NOT_FOUND => Ok(None),
             status => Err(DrsError::new("NvAPI_DRS_FindProfileByName", status)),
         }
+    }
+
+    fn find_application(&mut self, name: &str) -> DrsResult<Option<ProfileHandle>> {
+        let name = unicode(name, "NvAPI_DRS_FindApplicationByName")?;
+        let mut profile = ptr::null_mut();
+        let mut application = NvdrsApplication::empty();
+        // SAFETY: the name is NUL-terminated; both outputs are writable, including the V4 struct.
+        match unsafe {
+            (self.api.find_application_by_name)(
+                self.handle,
+                name.as_ptr(),
+                &mut profile,
+                &mut application,
+            )
+        } {
+            NVAPI_OK => Ok(Some(ProfileHandle(profile as usize))),
+            NVAPI_EXECUTABLE_NOT_FOUND => Ok(None),
+            status => Err(DrsError::new("NvAPI_DRS_FindApplicationByName", status)),
+        }
+    }
+
+    fn create_profile(&mut self, name: &str) -> DrsResult<ProfileHandle> {
+        let mut info = NvdrsProfile::empty();
+        info.profile_name = *unicode(name, "NvAPI_DRS_CreateProfile")?;
+        let mut profile = ptr::null_mut();
+        // SAFETY: the V1 input is initialized and the output handle is writable.
+        check("NvAPI_DRS_CreateProfile", unsafe {
+            (self.api.create_profile)(self.handle, &mut *info, &mut profile)
+        })?;
+        Ok(ProfileHandle(profile as usize))
+    }
+
+    fn create_application(&mut self, profile: ProfileHandle, name: &str) -> DrsResult<()> {
+        // As in Profile Inspector's DrsSettingsServiceBase.AddApplication, only appName
+        // and the version are set. The caller supplies a lowercase file name, not a path.
+        let mut application = NvdrsApplication::empty();
+        application.app_name = *unicode(name, "NvAPI_DRS_CreateApplication")?;
+        // SAFETY: the session is live and the V4 input is fully initialized.
+        check("NvAPI_DRS_CreateApplication", unsafe {
+            (self.api.create_application)(self.handle, handle(profile), &mut application)
+        })
+    }
+
+    fn delete_profile(&mut self, profile: ProfileHandle) -> DrsResult<()> {
+        // SAFETY: the profile belongs to the live session.
+        check("NvAPI_DRS_DeleteProfile", unsafe {
+            (self.api.delete_profile)(self.handle, handle(profile))
+        })
+    }
+
+    fn base_profile(&mut self) -> DrsResult<ProfileHandle> {
+        let mut profile = ptr::null_mut();
+        // SAFETY: the session is live and the output handle is writable.
+        check("NvAPI_DRS_GetBaseProfile", unsafe {
+            (self.api.base_profile)(self.handle, &mut profile)
+        })?;
+        Ok(ProfileHandle(profile as usize))
     }
 
     fn global_profile(&mut self) -> DrsResult<ProfileHandle> {
@@ -987,6 +1087,66 @@ mod tests {
             None => NVAPI_PROFILE_NOT_FOUND,
         }
     }
+    unsafe extern "C" fn create_profile(
+        session: Handle,
+        info: *mut NvdrsProfile,
+        profile: *mut Handle,
+    ) -> i32 {
+        // SAFETY: the caller supplies an initialized profile and a writable output handle.
+        let info = unsafe { &*info };
+        assert_eq!(info.version, 4116 | (1 << 16));
+        assert_eq!(info.is_predefined, 0);
+        with_session(session, |db| {
+            db.profiles.push(super::super::fake::FakeProfile {
+                name: text(&info.profile_name),
+                ..Default::default()
+            });
+            // SAFETY: the output handle is writable.
+            unsafe { *profile = db.profiles.len() as Handle };
+        });
+        NVAPI_OK
+    }
+    unsafe extern "C" fn delete_profile(session: Handle, profile: Handle) -> i32 {
+        with_session(session, |db| db.profiles.remove(profile_index(profile)));
+        NVAPI_OK
+    }
+    unsafe extern "C" fn create_application(
+        session: Handle,
+        profile: Handle,
+        app: *mut NvdrsApplication,
+    ) -> i32 {
+        // SAFETY: the caller supplies a versioned input struct.
+        let app = unsafe { &*app };
+        assert_eq!(app.version, 20492 | (4 << 16));
+        assert_eq!((app.is_predefined, app.flags), (0, 0));
+        assert!(text(&app.launcher).is_empty() && text(&app.file_in_folder).is_empty());
+        with_session(session, |db| {
+            db.profiles[profile_index(profile)]
+                .apps
+                .push(text(&app.app_name))
+        });
+        NVAPI_OK
+    }
+    unsafe extern "C" fn find_application(
+        session: Handle,
+        name: *const u16,
+        profile: *mut Handle,
+        app: *mut NvdrsApplication,
+    ) -> i32 {
+        // SAFETY: the caller supplies a full Unicode string and a versioned application.
+        let name = text(unsafe { std::slice::from_raw_parts(name, UNICODE_STRING_MAX) });
+        assert_eq!(unsafe { (*app).version }, 20492 | (4 << 16));
+        match with_session(session, |db| {
+            db.profiles.iter().position(|p| p.apps.contains(&name))
+        }) {
+            Some(index) => {
+                // SAFETY: the output handle is writable.
+                unsafe { *profile = (index + 1) as Handle };
+                NVAPI_OK
+            }
+            None => NVAPI_EXECUTABLE_NOT_FOUND,
+        }
+    }
     unsafe extern "C" fn enum_profiles(session: Handle, index: u32, profile: *mut Handle) -> i32 {
         if index as usize >= with_session(session, |db| db.profiles.len()) {
             return NVAPI_END_ENUMERATION;
@@ -1157,6 +1317,11 @@ mod tests {
             DRS_SAVE_SETTINGS_TO_FILE => file_operation as SessionFileFn as *mut c_void,
             DRS_GET_CURRENT_GLOBAL_PROFILE => global_profile as GlobalProfileFn as *mut c_void,
             DRS_FIND_PROFILE_BY_NAME => find_profile as FindProfileFn as *mut c_void,
+            DRS_GET_BASE_PROFILE => global_profile as GlobalProfileFn as *mut c_void,
+            DRS_CREATE_PROFILE => create_profile as CreateProfileFn as *mut c_void,
+            DRS_DELETE_PROFILE => delete_profile as DeleteProfileFn as *mut c_void,
+            DRS_CREATE_APPLICATION => create_application as CreateApplicationFn as *mut c_void,
+            DRS_FIND_APPLICATION_BY_NAME => find_application as FindApplicationFn as *mut c_void,
             DRS_ENUM_PROFILES => enum_profiles as EnumProfilesFn as *mut c_void,
             DRS_GET_PROFILE_INFO => profile_info as ProfileInfoFn as *mut c_void,
             DRS_ENUM_APPLICATIONS => enum_applications as EnumApplicationsFn as *mut c_void,
@@ -1245,6 +1410,26 @@ mod tests {
         assert_eq!(restored.value, Value::Dword(1));
         assert!(restored.current_predefined);
         assert!(session.find_profile("Missing game").unwrap().is_none());
+    }
+
+    #[test]
+    fn application_and_profile_names_survive_the_c_structs() {
+        let api = api();
+        let driver = NvapiDriver::new(&api);
+        let mut session = driver.open().unwrap();
+        assert_eq!(session.find_application("chronoark.exe").unwrap(), None);
+        let profile = session.create_profile("크로노 아크").unwrap();
+        assert_ne!(profile, session.base_profile().unwrap());
+        session
+            .create_application(profile, "chronoark.exe")
+            .unwrap();
+        assert_eq!(
+            session.find_application("chronoark.exe").unwrap(),
+            Some(profile)
+        );
+        assert_eq!(session.profile_info(profile).unwrap().name, "크로노 아크");
+        session.delete_profile(profile).unwrap();
+        assert_eq!(session.find_profile("크로노 아크").unwrap(), None);
     }
 
     #[test]
