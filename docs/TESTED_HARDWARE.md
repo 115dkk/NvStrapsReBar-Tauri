@@ -53,7 +53,7 @@ does not.
   [route that leaves the BIOS alone](EXTERNAL_EFI.md) was offered for this board; no result
   came back. The report names the GPU as a 2070 Super without a memory size; 8 GB is the only
   size that model was made with.
-- **ASUS TUF GAMING B550M-PLUS WIFI II** (December 2026), on Windows 11. The only report so far for
+- **ASUS TUF GAMING B550M-PLUS WIFI II** (December 2026), on Windows. The only report so far for
   the [route that leaves the BIOS alone](EXTERNAL_EFI.md): nothing was flashed. With app 1.1.23
   the loader ran from a USB drive, with Secure Boot off and the monitor on the motherboard, and
   BAR1 went from 256 MiB to 8 GiB; the app and Windows Device Manager both show the new size.

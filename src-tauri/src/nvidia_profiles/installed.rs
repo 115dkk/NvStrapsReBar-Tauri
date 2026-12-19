@@ -91,7 +91,41 @@ mod stores {
         games
     }
 
+    /// File names that say nothing about which game they belong to.
+    const GENERIC_PROGRAMS: [&str; 10] = [
+        "game.exe",
+        "launcher.exe",
+        "start.exe",
+        "play.exe",
+        "app.exe",
+        "main.exe",
+        "client.exe",
+        "run.exe",
+        "nw.exe",
+        "player.exe",
+    ];
+
     fn finish(games: &mut Vec<InstalledGame>) {
+        // A driver profile applies to every program with a listed file name. A name that two
+        // installed games use, or a generic one, would turn the setting on for the wrong game,
+        // so it goes into no list. A game left without a program is not listed; the user can
+        // still add it by choosing its file.
+        let mut owners = std::collections::HashMap::<String, HashSet<String>>::new();
+        for game in games.iter() {
+            for app in &game.executables {
+                owners
+                    .entry(app.to_lowercase())
+                    .or_default()
+                    .insert(game.name.to_lowercase());
+            }
+        }
+        for game in games.iter_mut() {
+            game.executables.retain(|app| {
+                let name = app.to_lowercase();
+                owners[&name].len() == 1 && !GENERIC_PROGRAMS.contains(&name.as_str())
+            });
+        }
+        games.retain(|game| !game.executables.is_empty());
         let mut seen = HashSet::new();
         games.retain(|game| {
             let mut names: Vec<_> = game
@@ -506,14 +540,45 @@ mod stores {
                 assert!(executable(file).is_none(), "{file}");
             }
             let mut games = vec![
-                single_game("Zulu".into(), InstalledSource::Gog, r"C:\Game\Play.EXE").unwrap(),
+                single_game("Zulu".into(), InstalledSource::Gog, r"C:\Game\Zulu.EXE").unwrap(),
                 single_game("alpha".into(), InstalledSource::Epic, "Bin/alpha.exe").unwrap(),
-                single_game("Zulu".into(), InstalledSource::Steam, "play.exe").unwrap(),
+                single_game("Zulu".into(), InstalledSource::Steam, "zulu.exe").unwrap(),
             ];
             finish(&mut games);
             assert_eq!(games.len(), 2);
             assert_eq!(games[0].name, "alpha");
-            assert_eq!(games[1].executables, ["Play.EXE"]);
+            assert_eq!(games[1].executables, ["Zulu.EXE"]);
+        }
+
+        #[test]
+        fn program_names_shared_by_two_games_or_generic_go_into_no_list() {
+            let game = |name: &str, apps: &[&str]| InstalledGame {
+                name: name.into(),
+                source: InstalledSource::Steam,
+                executables: apps.iter().map(|app| (*app).into()).collect(),
+            };
+            let mut games = vec![
+                game("Changed", &["Game.exe"]),
+                game("Changed-special", &["game.exe", "Special.exe"]),
+                game("One", &["one.exe", "dowser.exe"]),
+                game("Two", &["two.exe", "Dowser.exe"]),
+                game("Same store twice", &["twice.exe"]),
+                game("same store twice", &["Twice.exe"]),
+            ];
+            finish(&mut games);
+            let listed: Vec<_> = games
+                .iter()
+                .map(|game| (game.name.as_str(), game.executables.clone()))
+                .collect();
+            assert_eq!(
+                listed,
+                [
+                    ("Changed-special", vec!["Special.exe".to_owned()]),
+                    ("One", vec!["one.exe".to_owned()]),
+                    ("Same store twice", vec!["twice.exe".to_owned()]),
+                    ("Two", vec!["two.exe".to_owned()]),
+                ]
+            );
         }
 
         #[test]

@@ -517,3 +517,45 @@ fn the_installed_driver_takes_the_switches_and_the_undo() {
     assert_eq!(show("9 undone", Some(&nvidia_game)), before_nvidia);
     assert_eq!(show("9 undone", None), before_global);
 }
+
+/// Reads only. `find_application` is how a game the driver already lists is recognized before
+/// the app makes a profile, so it must find a shipped program by its bare file name and answer
+/// "none" (not an error) for a name the driver has never seen.
+#[test]
+#[ignore = "reads the installed NVIDIA driver's profiles"]
+fn the_installed_driver_finds_programs_by_file_name() {
+    let journal = Journal::memory();
+    with_driver(&journal, |driver| {
+        let mut session = driver.open()?;
+        let base = session.base_profile()?;
+        let global = session.global_profile()?;
+        let mut shipped = None;
+        for index in 0..2_000 {
+            let Some(profile) = session.profile(index)? else {
+                break;
+            };
+            let info = session.profile_info(profile)?;
+            if info.predefined && info.app_count > 0 && profile != base && profile != global {
+                let apps = session.applications(profile, info.app_count)?;
+                if let Some(app) = apps.into_iter().find(|app| !app.contains(['/', '\\'])) {
+                    shipped = Some((info.name, app));
+                    break;
+                }
+            }
+        }
+        let (name, app) = shipped.expect("the driver ships a game profile with a program");
+        let found = session
+            .find_application(&app.to_lowercase())?
+            .expect("a shipped program is found by its lower-case file name");
+        println!(
+            "find_application({app:?}) -> profile {:?} (listed under {name:?})",
+            session.profile_info(found)?.name
+        );
+        assert!(found != base && found != global);
+        let unknown = format!("nvstrapsrebar-none-{}.exe", std::process::id());
+        assert_eq!(session.find_application(&unknown)?, None);
+        println!("find_application({unknown:?}) -> None");
+        BackendResult::Ok(())
+    })
+    .unwrap();
+}
