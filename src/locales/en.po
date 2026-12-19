@@ -78,7 +78,7 @@ msgid "ui.tryAgain"
 msgstr "Try again"
 
 msgid "ui.previewDataBrowserFixture"
-msgstr "PREVIEW DATA · Browser fixture"
+msgstr "PREVIEW DATA (browser fixture)"
 
 msgid "ui.resizableBarStatus"
 msgstr "Resizable BAR status"
@@ -115,7 +115,10 @@ msgid "ui.bar1IsUsingThe256MibAperture"
 msgstr "BAR1 is using the 256 MiB aperture"
 
 msgid "ui.barSizeNotVram"
-msgstr "BAR size is an address range, not memory. It only comes in powers of two, so it can be larger than the VRAM: an 11 GB card gets 16 GiB."
+msgstr "BAR size is the size of an address range, not an amount of memory. It only comes in powers of two, so it can be larger than the VRAM. For example, a card with 11 GB of VRAM shows 16 GiB."
+
+msgid "ui.aboutBarSize"
+msgstr "About BAR size"
 
 msgid "ui.rebarVerdictUnavailableDetail"
 msgstr "The current state could not be checked. Refresh the system to try again."
@@ -415,7 +418,7 @@ msgid "ui.currentManualStepLoadedForReview"
 msgstr "Current manual step loaded for review."
 
 msgid "ui.deploymentPackageExportedOpenItInTheVendorToolForFlashing"
-msgstr "Deployment package exported · open it in the vendor tool for flashing."
+msgstr "Deployment package exported. Open it in the vendor tool for flashing."
 
 msgid "ui.firmwareSetupRestartDetailsLoadedForReview"
 msgstr "Firmware setup restart details loaded for review."
@@ -485,9 +488,6 @@ msgstr "absent"
 msgid "ui.blockedState"
 msgstr "blocked"
 
-msgid "ui.section"
-msgstr "section"
-
 msgid "ui.requires"
 msgstr "Requires"
 
@@ -509,13 +509,13 @@ msgstr "Completion recorded at {time}."
 
 #, python-brace-format
 msgid "ui.configurationSaved"
-msgstr "{bytes} bytes · saved {time}. A Windows restart is still required."
+msgstr "{bytes} bytes saved at {time}. A Windows restart is still required."
 
 #. Shown on Linux in place of the entry with the same id and no context.
 #, python-brace-format
 msgctxt "linux"
 msgid "ui.configurationSaved"
-msgstr "{bytes} bytes · saved {time}. A Linux restart is still required."
+msgstr "{bytes} bytes saved at {time}. A Linux restart is still required."
 
 #, python-brace-format
 msgid "ui.bootRecordedAfterConfiguration"
@@ -523,11 +523,11 @@ msgstr "Boot {bootTime} is later than configuration read-back {savedTime}."
 
 #, python-brace-format
 msgid "ui.profileGpusObserved"
-msgstr "All profile GPUs observed · XML {hash}."
+msgstr "All profile GPUs observed (XML {hash})."
 
 #, python-brace-format
 msgid "ui.editorProcessLaunched"
-msgstr "Editor process {processId} launched · next: edit the policy and record the result."
+msgstr "Editor process {processId} launched. Next: edit the policy and record the result."
 
 #, python-brace-format
 msgid "ui.legacyProfileCreated"
@@ -546,7 +546,7 @@ msgstr "Analysis failed: {detail} Retry this image."
 
 #, python-brace-format
 msgid "ui.deploymentOperationFailed"
-msgstr "Deployment operation failed · {detail}"
+msgstr "Deployment operation failed: {detail}"
 
 msgid "ui.firmwareInjectionInvalidDriverFfs"
 msgstr "The bundled DXE driver is invalid. Reinstall or update NvStrapsReBar, then try again."
@@ -588,7 +588,7 @@ msgstr "The updated BIOS data is too large ({requiredBytes} bytes; space for {av
 
 #, python-brace-format
 msgid "ui.configureOperationFailed"
-msgstr "Configuration operation failed · {detail}"
+msgstr "Configuration operation failed: {detail}"
 
 msgid "ui.barSettingsErrorStaleTopology"
 msgstr "The GPU or PCI topology changed. Refresh the system, review the draft, and save again."
@@ -757,7 +757,7 @@ msgstr "After Linux starts, return here and check that it restarted."
 
 #, python-brace-format
 msgid "ui.driverRawAndBootStepsRecorded"
-msgstr "Driver status {raw} · boot and driver steps recorded."
+msgstr "Driver status {raw}. Boot and driver steps recorded."
 
 msgid "ui.haswellAbove4g"
 msgstr "Haswell Above 4G"
@@ -793,7 +793,7 @@ msgid "ui.patchConfigurationUnavailable"
 msgstr "Unavailable"
 
 msgid "ui.patchConfigurationRegistryExcluded"
-msgstr "Excluded — known problems on this model"
+msgstr "Excluded (known problems on this model)"
 
 msgid "ui.patchConfigurationIndeterminate"
 msgstr "Indeterminate"
@@ -858,16 +858,8 @@ msgstr "Open an earlier preparation"
 msgid "ui.chipOn"
 msgstr "Resizable BAR on"
 
-#, python-brace-format
-msgid "ui.chipOnWithSize"
-msgstr "Resizable BAR on · {size}"
-
 msgid "ui.chipOff"
 msgstr "Resizable BAR off"
-
-#, python-brace-format
-msgid "ui.chipOffWithSize"
-msgstr "Resizable BAR off · {size}"
 
 msgid "ui.chipMixed"
 msgstr "Resizable BAR partly on"
@@ -878,11 +870,11 @@ msgstr "Checking"
 msgid "ui.chipUnknown"
 msgstr "Needs a check"
 
-msgid "ui.breadcrumb"
-msgstr "Location"
-
 msgid "ui.home"
 msgstr "Home"
+
+msgid "ui.backToHome"
+msgstr "Back to home"
 
 msgid "ui.next"
 msgstr "Next"
@@ -907,7 +899,7 @@ msgstr "When on"
 
 #, python-brace-format
 msgid "ui.nowWithGpu"
-msgstr "Now · {gpu}"
+msgstr "Now ({gpu})"
 
 #, python-brace-format
 msgid "ui.compareNowAndOn"
@@ -959,21 +951,13 @@ msgstr "After closing the app, it continues from this step next time."
 msgid "ui.installRecordInMenu"
 msgstr "The installation record is in Menu › Installation record."
 
-msgid "ui.stageLabelPrepare"
-msgstr "Step 1 · Prepare"
+#, python-brace-format
+msgid "ui.stepNumber"
+msgstr "Step {number}"
 
 #, python-brace-format
-msgid "ui.stageLabelPrepareQuestion"
-msgstr "Step 1 · Prepare · Choice {number} of 3"
-
-msgid "ui.stageLabelInstall"
-msgstr "Step 2 · Install"
-
-msgid "ui.stageLabelTurnOn"
-msgstr "Step 3 · Turn on"
-
-msgid "ui.stageLabelFinish"
-msgstr "Step 4 · Finish"
+msgid "ui.choiceOfThree"
+msgstr "Choice {number} of 3"
 
 msgid "ui.checkWordDone"
 msgstr "Done"
@@ -1010,13 +994,6 @@ msgstr "Check again"
 
 msgid "ui.taskDidNotFinish"
 msgstr "This step did not finish"
-
-msgid "ui.homeEyebrow"
-msgstr "This PC · this boot"
-
-#, python-brace-format
-msgid "ui.homeEyebrowGpu"
-msgstr "This PC · {gpu} · this boot"
 
 msgid "ui.homeStartTitle"
 msgstr "You can turn on Resizable BAR"
@@ -1110,9 +1087,14 @@ msgstr "The installation continues from the step where it stopped."
 msgid "ui.homeOnTitle"
 msgstr "Resizable BAR is on"
 
-#, python-brace-format
 msgid "ui.homeMetaDriver"
-msgstr "NVIDIA driver {version}"
+msgstr "NVIDIA driver"
+
+msgid "ui.homeMetaBios"
+msgstr "BIOS version"
+
+msgid "ui.homeMetaBoard"
+msgstr "Motherboard"
 
 msgid "ui.homeMixedTitle"
 msgstr "Only some GPUs are expanded"
@@ -1185,7 +1167,7 @@ msgstr "Reads this PC again."
 
 #, python-brace-format
 msgid "ui.homeCheckGpu"
-msgstr "{gpu} · RTX 20 or GTX 16 series"
+msgstr "{gpu} (RTX 20 or GTX 16 series)"
 
 msgid "ui.homeCheckUefi"
 msgstr "Windows started in UEFI mode"
@@ -1267,10 +1249,6 @@ msgstr "Delete"
 
 msgid "ui.profilesEmpty"
 msgstr "No preparation records on this PC."
-
-#, python-brace-format
-msgid "ui.fileRead"
-msgstr "{size} · read"
 
 msgid "ui.otherFile"
 msgstr "Other file"
@@ -1360,7 +1338,7 @@ msgid "ui.answerRouteQuestions"
 msgstr "Choose manually"
 
 msgid "ui.confirmAndMakeFile"
-msgstr "Checked · make the file"
+msgstr "Confirm and make the file"
 
 msgid "ui.installQuestionTitle"
 msgstr "Choose how to install the BIOS"
@@ -2131,7 +2109,7 @@ msgstr "They are left out of the list. The diagnostic log names each one with th
 
 #, python-brace-format
 msgid "ui.gamesBackupMeta"
-msgstr "Saved {date} · driver {version}"
+msgstr "Saved {date} (driver {version})"
 
 msgid "ui.restore"
 msgstr "Restore"
@@ -2198,11 +2176,11 @@ msgstr "Every GPU with device {device}"
 
 #, python-brace-format
 msgid "ui.ruleSubsystem"
-msgstr "Device {device} · subsystem {subsystem}"
+msgstr "Device {device}, subsystem {subsystem}"
 
 #, python-brace-format
 msgid "ui.otherGpuRuleNamed"
-msgstr "{gpu} · slot {location}"
+msgstr "{gpu} in slot {location}"
 
 #, python-brace-format
 msgid "ui.gpuNameWithSlot"
@@ -2237,8 +2215,8 @@ msgid "ui.gpuSizeFor"
 msgstr "{gpu} size after restart"
 
 #, python-brace-format
-msgid "ui.gpuSlotNow"
-msgstr "Slot {location} · now {size}"
+msgid "ui.gpuSlot"
+msgstr "Slot {location}"
 
 #, python-brace-format
 msgid "ui.barSizeAutoWith"
@@ -2254,7 +2232,7 @@ msgid "ui.noTuringGpuFound"
 msgstr "No RTX 20 or GTX 16 series GPU in this PC"
 
 msgid "ui.advancedBarSummary"
-msgstr "Advanced · motherboard-side BAR size, BIOS change detection, sleep resume"
+msgstr "Motherboard-side BAR size, BIOS change detection, sleep resume"
 
 msgid "ui.expandUnlistedGpus"
 msgstr "Also expand unlisted RTX 20 and GTX 16 GPUs to 2 GiB"
@@ -2270,21 +2248,20 @@ msgstr "Rules for other GPUs"
 
 #, python-brace-format
 msgid "ui.otherGpuRule"
-msgstr "Device {device} · slot {location}"
+msgstr "Device {device} in slot {location}"
 
 msgid "ui.removeRule"
 msgstr "Remove"
 
+msgid "ui.settingsFile"
+msgstr "Settings file"
+
 msgid "ui.settingsFileSummary"
-msgstr "Settings file · save or load"
+msgstr "Save to a file or load from one"
 
 #, python-brace-format
-msgid "ui.changesOne"
-msgstr "1 change · {item}"
-
-#, python-brace-format
-msgid "ui.changesMany"
-msgstr "{count} changes · {item} and {more} more"
+msgid "ui.changesMore"
+msgstr "and {more} more"
 
 #, python-brace-format
 msgid "ui.changeGpuSize"
@@ -2497,7 +2474,7 @@ msgid "ui.externalWordOn"
 msgstr "On"
 
 msgid "ui.externalWordOnEnrolled"
-msgstr "On · certificate added"
+msgstr "On (certificate added)"
 
 msgid "ui.externalWordFound"
 msgstr "Found"
@@ -2611,15 +2588,6 @@ msgstr "'Set New', 'Delete All' or clearing the keys also removes Microsoft's ke
 
 msgid "ui.externalEnrollRestartDetail"
 msgstr "When BIOS setup opens, append the certificate as this page shows."
-
-msgid "ui.externalStepDiagnose"
-msgstr "Step 1 · Check"
-
-msgid "ui.externalStepTry"
-msgstr "Step 2 · Try"
-
-msgid "ui.externalStepKeep"
-msgstr "Step 3 · Every start"
 
 msgid "ui.externalDiagnosticUsbTitle"
 msgstr "Start once from the USB drive"

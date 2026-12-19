@@ -23,8 +23,7 @@ import {
         type GpuChoice,
 } from "./bar-settings-model";
 import { Icon } from "./icons";
-import { useGuidedNavigation } from "./navigation";
-import { Crumb, GpuRow, Notice, Result, SwitchRow, TaskHead } from "./ui";
+import { GpuRow, InfoTip, Notice, Result, SwitchRow, TaskHead } from "./ui";
 
 type Translate = ReturnType<typeof useI18n>["t"];
 
@@ -75,10 +74,21 @@ const GpuSizeRow = ({ gpu, draft, devices, disabled, onChoose }: { gpu: GpuDevic
         const value = choice === "auto" ? "auto" : choice === "exclude" ? "exclude" : String(choice);
         const outside = typeof choice === "number" && pciTargetSizes[choice] === undefined;
         const mask = maskRule(draft, gpu);
-        const slot = t("ui.gpuSlotNow", { location: pciLocation(gpu), size: formatBytes(gpu.currentBarSize) });
-        const detail = mask ? `${slot} · ${t(mask.overrideBarSizeMask ? "ui.maskRuleAllow" : "ui.maskRuleListed")}` : slot;
+        const detail = (
+                <span className="nv-tagged">
+                        {t("ui.gpuSlot", { location: pciLocation(gpu) })}
+                        {mask && <span className="nv-tag">{t(mask.overrideBarSizeMask ? "ui.maskRuleAllow" : "ui.maskRuleListed")}</span>}
+                </span>
+        );
+        // 256 MiB is the size without Resizable BAR.
+        const expanded = Number(gpu.currentBarSize) > 256 * 1024 * 1024;
         return (
                 <GpuRow name={gpu.name} detail={detail}>
+                        <span className="nv-field nv-field-inline">
+                                <span className="nv-label">{t("ui.now")}</span>
+                                <span className={expanded ? "nv-size expanded" : "nv-size legacy"}>{formatBytes(gpu.currentBarSize)}</span>
+                        </span>
+                        <span className="nv-muted nv-gpu-arrow" aria-hidden="true"><Icon name="arrow" /></span>
                         <label className="nv-field nv-field-inline">
                                 <span className="nv-label">{t("ui.afterRestart")}</span>
                                 <Select
@@ -121,7 +131,7 @@ const AdvancedSettings = ({ draft, patch, setDraft, turing, devices, disabled }:
         const sizedRules = draft.rules.some((rule) => rule.barSizeSelector !== null && rule.barSizeSelector < 254);
         return (
                 <details className="nv-disclosure" data-testid="advanced-settings">
-                        <summary><Icon name="chevron" />{t("ui.advancedBarSummary")}</summary>
+                        <summary><Icon name="chevron" /><span className="nv-summary-text"><span>{t("ui.advancedOptions")}</span><span className="nv-supporting">{t("ui.advancedBarSummary")}</span></span></summary>
                         <div className="nv-group nv-disclosure-body">
                                 <SwitchRow
                                         title={t("ui.useListedSizes")}
@@ -192,7 +202,7 @@ const SettingsFile = () => {
         const { snap, busy, settingsFile, exportSettings, importSettings } = useConfigurationWorkspaceController();
         return (
                 <details className="nv-disclosure" data-testid="settings-file" open={Boolean(settingsFile) || undefined}>
-                        <summary><Icon name="chevron" />{t("ui.settingsFileSummary")}</summary>
+                        <summary><Icon name="chevron" /><span className="nv-summary-text"><span>{t("ui.settingsFile")}</span><span className="nv-supporting">{t("ui.settingsFileSummary")}</span></span></summary>
                         <div className="nv-group nv-disclosure-body">
                                 <p className="nv-supporting">{t("ui.settingsFileHint")}</p>
                                 <div className="nv-button-row">
@@ -258,7 +268,6 @@ export const BarSettingsPage = ({ titleRef }: { titleRef: Ref<HTMLHeadingElement
         const { t, locale, os } = useI18n();
         const config = useConfigurationWorkspaceController();
         const { snap, draft, baseline, dirty, report, busy, receipt, error, systemNotices, settingsFile, patch, setDraft, setReport, openSaveConfirmation, reviewButton } = config;
-        const navigation = useGuidedNavigation();
         // Turning expansion off clears the rules; turning it back on restores them until the draft is reverted, saved or replaced by a file.
         const [restore, setRestore] = useState<ExpansionState | null>(null);
         useEffect(() => setRestore(null), [baseline, settingsFile]);
@@ -288,7 +297,6 @@ export const BarSettingsPage = ({ titleRef }: { titleRef: Ref<HTMLHeadingElement
                         <div className="nv-page">
                                 <main className="nv-home" data-testid="bar-page">
                                         <div className="nv-task-body" style={{ paddingTop: 32, gap: 24, paddingBottom: dirty && loaded ? 120 : 32 }}>
-                                                <Crumb here={t("ui.barSettings")} onHome={() => navigation.go("home")} />
                                                 <TaskHead title={t("ui.barSettings")} lead={t("ui.barSettingsLead")} titleRef={titleRef} />
                                                 {error && <Notice title={t("ui.taskDidNotFinish")}>{translateMessage(locale, error, os)}</Notice>}
                                                 {systemNotices.map((notice) => <Caution key={notice.id}>{t(notice.id)}</Caution>)}
@@ -312,15 +320,14 @@ export const BarSettingsPage = ({ titleRef }: { titleRef: Ref<HTMLHeadingElement
                                                                 />
                                                                 {on && (
                                                                         <section className="nv-group" aria-labelledby="gpu-sizes">
-                                                                                <h2 className="nv-section" id="gpu-sizes">{t("ui.gpuSizesTitle")}</h2>
+                                                                                <div className="nv-section-row">
+                                                                                        <h2 className="nv-section" id="gpu-sizes">{t("ui.gpuSizesTitle")}</h2>
+                                                                                        {turing.length > 0 && <InfoTip label={t("ui.aboutBarSize")}>{t("ui.barSizeNotVram")}</InfoTip>}
+                                                                                </div>
                                                                                 {turing.length ? (
-                                                                                        <>
-                                                                                                {turing.map((gpu) => (
-                                                                                                        <GpuSizeRow key={gpu.id} gpu={gpu} draft={draft} devices={turing} disabled={disabled} onChoose={(choice) => setDraft(applyGpuChoice(draft, gpu, choice, snap.devices))} />
-                                                                                                ))}
-                                                                                                {/* Balanced lines keep a number and its unit together where the sentence wraps. */}
-                                                                                                <p className="nv-supporting" style={{ textWrap: "balance" }}>{t("ui.barSizeNotVram")}</p>
-                                                                                        </>
+                                                                                        turing.map((gpu) => (
+                                                                                                <GpuSizeRow key={gpu.id} gpu={gpu} draft={draft} devices={turing} disabled={disabled} onChoose={(choice) => setDraft(applyGpuChoice(draft, gpu, choice, snap.devices))} />
+                                                                                        ))
                                                                                 ) : (
                                                                                         <p className="nv-supporting">{t("ui.noTuringGpuFound")}</p>
                                                                                 )}
@@ -339,10 +346,9 @@ export const BarSettingsPage = ({ titleRef }: { titleRef: Ref<HTMLHeadingElement
                                 {dirty && loaded && (
                                         <div className="nv-savebar-dock">
                                                 <div className="nv-savebar" role="region" aria-label={t("ui.unsavedChanges")}>
-                                                        <span className="nv-strong nv-savebar-text" aria-live="polite">
-                                                                {items.length === 1
-                                                                        ? t("ui.changesOne", { item: changeText(t, items[0]!, turing) })
-                                                                        : t("ui.changesMany", { count: items.length, item: changeText(t, items[0]!, turing), more: items.length - 1 })}
+                                                        <span className="nv-strong nv-savebar-text nv-tagged" aria-live="polite">
+                                                                {changeText(t, items[0]!, turing)}
+                                                                {items.length > 1 && <span className="nv-tag">{t("ui.changesMore", { more: items.length - 1 })}</span>}
                                                         </span>
                                                         <button
                                                                 type="button"

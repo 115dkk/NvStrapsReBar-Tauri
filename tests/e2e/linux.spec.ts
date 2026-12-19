@@ -102,7 +102,7 @@ for (const os of systems) {
                 await open(page, "not-observed", "en", os);
                 await button(page, "Get started").click();
                 await button(page, "Choose file").click();
-                await button(page, "Checked · make the file").click();
+                await button(page, "Confirm and make the file").click();
                 await button(page, "Save to USB").click();
                 await button(page, "Restart into BIOS setup").click();
                 await page.getByRole("dialog").getByRole("button", { name: "Restart", exact: true }).click();

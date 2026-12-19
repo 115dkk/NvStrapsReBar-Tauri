@@ -60,7 +60,7 @@ for (const image of images) {
       await app.initialize(image.identity);
       await app.launch();
       await expect(heading(app.page, "You can turn on Resizable BAR")).toBeVisible();
-      await expect(app.page.getByText("This PC · RTX 2080 SUPER · this boot")).toBeVisible();
+      await expect(app.page.getByText("RTX 2080 SUPER", { exact: true })).toBeVisible();
       await expect(app.page.getByRole("img", { name: "Now 256 MiB, 8 GiB when on" })).toBeVisible();
     });
 
@@ -75,7 +75,7 @@ for (const image of images) {
       await button(page, "Read file").click();
       await expect(heading(page, "Choose whether BIOS setup has a Re-Size BAR item")).toBeVisible();
       await expect(page.getByText(basename(image.imagePath), { exact: true })).toBeVisible();
-      await expect(page.getByText(`${Math.round(image.imageBytes / 1048576)} MiB · read`, { exact: true })).toBeVisible();
+      await expect(page.getByText(`${Math.round(image.imageBytes / 1048576)} MiB`, { exact: true })).toBeVisible();
       await page.getByRole("radio", { name: /^Has Re-Size BAR/ }).check();
       await button(page, "Next").click();
       await expect(heading(page, "Choose how to install the BIOS")).toBeVisible();
@@ -86,14 +86,14 @@ for (const image of images) {
       const signedWarning = page.getByRole("note").filter({ hasText: "The maker's signature covers this part of the BIOS" });
       if (signedUpdateWarnings.has(image.id)) await expect(signedWarning).toBeVisible();
       else await expect(signedWarning).toHaveCount(0);
-      await button(page, "Checked · make the file").click();
+      await button(page, "Confirm and make the file").click();
     });
 
     if (image.outcome === "refusedSignedCapsule") {
       await app.step("Refuse the signed capsule without leaving the recovery question", async () => {
         await expect(app.page.getByRole("alert")).toContainText(capsuleMessage);
         await expect(heading(app.page, recoveryHeading)).toBeVisible();
-        await expect(button(app.page, "Checked · make the file")).toBeEnabled();
+        await expect(button(app.page, "Confirm and make the file")).toBeEnabled();
         await expect(button(app.page, "Save to USB")).toHaveCount(0);
         expect(await readdir(app.exportFolder)).toEqual([]);
         expect((await readMachine(app.machineFile)).rebootRequests).toEqual([]);
@@ -111,7 +111,7 @@ for (const image of images) {
         await page.getByRole("radio", { name: /^USB Flashback button/ }).check();
         await page.getByText("Advanced options", { exact: true }).click();
         await page.getByRole("checkbox", { name: /^Add the driver to all boot and recovery areas/ }).check();
-        await button(page, "Checked · make the file").click();
+        await button(page, "Confirm and make the file").click();
       });
     }
 

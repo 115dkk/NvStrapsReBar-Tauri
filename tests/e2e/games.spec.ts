@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { button, missingMessages, noHorizontalOverflow, open, type PreviewState } from "./support";
 
@@ -19,6 +19,15 @@ async function openGames(page: Page, { system = "expanded", games = "ready", loc
 const search = (page: Page) => page.getByRole("searchbox", { name: "Find a game" });
 const results = (page: Page) => page.getByRole("list", { name: "Find a game" });
 const allGames = (page: Page) => page.getByRole("switch", { name: "All games" });
+
+async function expectGameSource(list: Locator, programs: string, source: string) {
+        const row = list.getByRole("listitem").filter({ hasText: programs });
+        await expect(row.locator(".nv-tagged .nv-tag")).toHaveText(source);
+        await expect(row.locator(".nv-tag")).toBeVisible();
+        await expect(row.locator(".nv-supporting")).toHaveText(programs);
+        await expect(row.locator(".nv-supporting")).toBeVisible();
+        await expect(row.getByRole("switch")).toHaveAccessibleDescription(`${source} ${programs}`);
+}
 
 test("the focused search field shows it on its own border (#89)", async ({ page }) => {
         await openGames(page);
@@ -44,7 +53,7 @@ test("a game switch turns it on, reads the state back, and lists it as changed",
         await expect(page.getByRole("status").filter({ hasText: "Elden Ring: on" })).toBeAttached();
         const changed = page.getByRole("list", { name: "Games changed on this PC" });
         await expect(changed.getByRole("switch", { name: "Elden Ring" })).toHaveAttribute("aria-checked", "true");
-        await expect(changed.getByText("eldenring.exe and 1 more · Changed on this PC")).toBeVisible();
+        await expectGameSource(changed, "eldenring.exe and 1 more", "Changed on this PC");
         // The first change saved a backup.
         await page.getByTestId("games-backup").locator("summary").click();
         await expect(page.getByText("Full copy of the NVIDIA driver settings")).toBeVisible();
@@ -62,10 +71,10 @@ test("a game NVIDIA turns on can be turned off", async ({ page }) => {
         await search(page).fill("rdr2");
         const red = page.getByRole("switch", { name: "Red Dead Redemption 2" });
         await expect(red).toHaveAttribute("aria-checked", "true");
-        await expect(page.getByText("RDR2.exe · NVIDIA default")).toBeVisible();
+        await expectGameSource(results(page), "RDR2.exe", "NVIDIA default");
         await red.click();
         await expect(red).toHaveAttribute("aria-checked", "false");
-        await expect(page.getByRole("list", { name: "Games changed on this PC" }).getByText("RDR2.exe · Changed on this PC")).toBeVisible();
+        await expectGameSource(page.getByRole("list", { name: "Games changed on this PC" }), "RDR2.exe", "Changed on this PC");
 });
 
 test("all games needs consent, Escape keeps it off, and turning it off asks nothing", async ({ page }) => {
@@ -89,7 +98,7 @@ test("all games needs consent, Escape keeps it off, and turning it off asks noth
         await expect(allGames(page)).toHaveAttribute("aria-checked", "true");
         await expect(allGames(page)).not.toHaveAttribute("aria-busy", "true");
         await search(page).fill("counter");
-        await expect(page.getByText("cs2.exe · All games setting")).toBeVisible();
+        await expectGameSource(results(page), "cs2.exe", "All games setting");
         await expect(page.getByRole("switch", { name: "Counter-Strike 2" })).toHaveAttribute("aria-checked", "true");
 
         await allGames(page).click();
@@ -117,7 +126,7 @@ test("the undo returns the changed profiles to their earlier values", async ({ p
         const changed = page.getByRole("list", { name: "Games changed on this PC" });
         await expect(changed.getByRole("switch", { name: "Elden Ring" })).toHaveAttribute("aria-checked", "false");
         await expect(changed.getByRole("switch", { name: "Red Dead Redemption 2" })).toHaveAttribute("aria-checked", "true");
-        await expect(changed.getByText("RDR2.exe · NVIDIA default")).toBeVisible();
+        await expectGameSource(changed, "RDR2.exe", "NVIDIA default");
 });
 
 test("without administrator rights the switches wait for a reopen", async ({ page }) => {
@@ -130,6 +139,7 @@ test("without administrator rights the switches wait for a reopen", async ({ pag
 
 test("failures keep the old state and name the next action", async ({ page }) => {
         await openGames(page, { games: "unavailable", locale: "ko" });
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText("Resizable BAR를 쓸 게임을 고르세요");
         await expect(page.getByRole("alert")).toContainText("NVIDIA 드라이버 설정을 읽지 못했습니다");
         await expect(page.getByRole("alert")).toContainText("NVIDIA 그래픽 드라이버를 설치한 뒤 다시 읽으세요.");
         // The backend message and the log path stay on screen for the test report.

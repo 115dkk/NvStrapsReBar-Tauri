@@ -6,10 +6,9 @@ import { indexGames, searchGames, sourceMessageId } from "../game-settings/model
 import { useGameSettings, type GameSettingsController, type GamesOutcome } from "../game-settings/use-game-settings";
 import { localeTag, translateMessage, useI18n, type Locale } from "../i18n";
 import { Icon } from "./icons";
-import { useGuidedNavigation } from "./navigation";
 import { OPTIONAL_FINAL_STEP } from "./routing";
 import type { GameSettingsError } from "../game-settings/model";
-import { ActionBar, Caution, ConfirmDialog, Crumb, FileCard, Notice, Result, SwitchRow, TaskHead } from "./ui";
+import { ActionBar, Caution, ConfirmDialog, FileCard, Notice, Result, SwitchRow, TaskHead } from "./ui";
 
 type Translate = ReturnType<typeof useI18n>["t"];
 
@@ -42,7 +41,8 @@ const GameRow = ({ game, pending, disabled, onChange }: { game: GameProfile; pen
                 <li>
                         <SwitchRow
                                 title={game.name}
-                                detail={source ? `${apps} · ${t(source)}` : apps}
+                                tag={source ? t(source) : undefined}
+                                detail={apps}
                                 checked={pending ?? game.state.on}
                                 busy={pending !== undefined}
                                 disabled={disabled}
@@ -132,7 +132,6 @@ export const GamesPage = ({ titleRef }: { titleRef: Ref<HTMLHeadingElement> }) =
         const games = useGameSettings();
         const { snap } = useConfigurationWorkspaceController();
         const { view, commands } = useDeploymentWorkspaceController();
-        const { go } = useGuidedNavigation();
         const elevated = Boolean(snap?.platform.elevated);
         const busy = Boolean(view.busyAction);
         const canRecord = view.activeStep?.id === OPTIONAL_FINAL_STEP;
@@ -152,7 +151,6 @@ export const GamesPage = ({ titleRef }: { titleRef: Ref<HTMLHeadingElement> }) =
                 <>
                         <main className="nv-home" data-testid="games-page">
                                 <div className="nv-task-body" style={{ paddingTop: 32, gap: 24 }}>
-                                        <Crumb here={t("ui.enablePerGame")} onHome={() => go("home")} />
                                         <TaskHead title={t("ui.gamesTitle")} lead={t("ui.gamesLead")} titleRef={titleRef} />
                                         {view.activity?.tone === "error" && <Notice title={t("ui.taskDidNotFinish")}>{translateMessage(locale, view.activity.message, os)}</Notice>}
                                         {recorded && <Result title={t("ui.gamesRecorded")} />}

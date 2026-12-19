@@ -116,7 +116,7 @@ describe("i18n locale policy", () => {
 
         it("keeps formatted counts in both rule messages", () => {
                 expect(translate("en", "ui.ruleExactMatches", { count: "1,234" })).toBe("Matches: 1,234");
-                expect(translate("ko", "ui.ruleExactMatches", { count: "1,234" })).toBe("1,234개 일치");
+                expect(translate("ko", "ui.ruleExactMatches", { count: "1,234" })).toBe("일치하는 곳 1,234개");
                 expect(translate("en", "ui.rulesAbsentFromImage", { count: "1,234" })).toBe("Rules absent from this image, which cannot be selected: 1,234");
                 expect(translate("ko", "ui.rulesAbsentFromImage", { count: "1,234" })).toBe("이 이미지에 없는 규칙 1,234개는 선택할 수 없습니다.");
         });
@@ -130,7 +130,7 @@ describe("i18n locale policy", () => {
                                 processId: 4171,
                         }),
                 ).toBe(
-                        "편집기 프로세스 4171 실행됨 · 다음: 정책을 편집하고 결과를 기록하세요.",
+                        "편집기를 실행했습니다(프로세스 4171). 정책을 편집한 뒤 결과를 기록하세요.",
                 );
                 expect(
                         translate("ko", "ui.legacyProfileCreated", {
@@ -332,7 +332,7 @@ describe("i18n locale policy", () => {
                 const ids = messageIds.filter((id) => messages[id].ko.includes("경로"));
                 expect(ids).toEqual(["ui.chooseAVendorBiosImageOrEnterAnAbsolutePath"]);
                 expect(translate("ko", "ui.recordTheFirmwareRecoveryRoute")).toBe("펌웨어 복구 방법 기록");
-                expect(translate("ko", "ui.flashWithTheDocumentedVendorRoute")).toBe("제조사 안내에 따라 플래시");
+                expect(translate("ko", "ui.flashWithTheDocumentedVendorRoute")).toBe("제조사 안내에 따라 BIOS 설치");
                 expect(translate("ko", "ui.deploymentPackageDestination")).toBe("패키지 저장 폴더");
         });
 

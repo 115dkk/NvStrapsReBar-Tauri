@@ -23,11 +23,16 @@ async function restart(page: Page, label = "Restart") {
 test("the USB try reaches the wider BAR and removes only its files", async ({ page }) => {
         await openExternal(page);
         await expect(heading(page, "Turn on Resizable BAR without changing the BIOS")).toBeVisible();
+        await expect(page.getByText("Experimental", { exact: true })).toHaveCount(0);
         await expect(page.getByRole("radio", { name: /^E: NVSTRAPS/ })).toBeChecked();
+        await expect(page.locator("label", { hasText: "E: NVSTRAPS" }).locator(".nv-supporting")).toHaveText("FAT32, 32 GiB");
         await expect(page.getByRole("radio", { name: /^F: DATA/ })).toBeDisabled();
+        await expect(page.locator("label", { hasText: "F: DATA" }).locator(".nv-tag")).toHaveText("not FAT32");
         expect(await noHorizontalOverflow(page)).toBe(true);
         await button(page, "Prepare the check").click();
         await expect(heading(page, "Start once from the USB drive")).toBeVisible();
+        await expect(page.locator(".nv-step-number")).toHaveText("Step 1");
+        await expect(page.locator(".nv-step-name")).toHaveText("Check");
         await restart(page);
         await expect(heading(page, "Increase this GPU's BAR size")).toBeVisible();
         await expect(page.getByRole("radio", { name: /^8 GiB/ })).toBeChecked();
@@ -95,7 +100,7 @@ test("Secure Boot on asks for the certificate once and then lets the route start
         await expect(page.getByRole("dialog")).toContainText("When BIOS setup opens");
         await page.getByRole("dialog").getByRole("button", { name: "Restart", exact: true }).click();
         await expect(heading(page, "Turn on Resizable BAR without changing the BIOS")).toBeVisible();
-        await expect(page.locator(".nv-check").filter({ hasText: "Secure Boot" })).toContainText("On · certificate added");
+        await expect(page.locator(".nv-check").filter({ hasText: "Secure Boot" })).toContainText("On (certificate added)");
         expect(await noHorizontalOverflow(page)).toBe(true);
         expect(await missingMessages(page)).toEqual([]);
 });

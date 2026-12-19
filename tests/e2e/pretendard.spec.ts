@@ -436,8 +436,9 @@ test("Korean uses the bundled Pretendard variable font without external requests
         });
         expect(typography.rootFamily).toContain("Pretendard Variable");
         expect(typography.technicalToken).toContain("Jetendard");
-        expectPretendardGlyphs(await platformFontsForSelector(page, ".nv-gpu .nv-supporting"));
-        // BAR settings show sizes inside sentences and controls; the turn-on screen audits the Jetendard readouts.
+        expectPretendardGlyphs(await platformFontsForSelector(page, ".nv-gpu .nv-supporting .nv-tagged"));
+        // The GPU slot is localized prose; the separate size readout uses Jetendard.
+        expectJetendardGlyphs(await platformFontsForSelector(page, ".nv-gpu .nv-size"), "SemiBold");
         await auditVisibleHangulText(page, "configure-platform-font-audit.json", 10);
 
         const fontRequest = requests.find((url) =>
@@ -491,7 +492,7 @@ test("recommendations use localized prose while retained technical fields keep J
         await page.setViewportSize({ width: 900, height: 760 });
         await loadPretendardWeights(page);
         await loadJetendardWeights(page);
-        const koreanSummary = page.getByRole("region", { name: "이 크기로 켭니다" });
+        const koreanSummary = page.getByRole("region", { name: "이 크기로 설정합니다" });
         await expect(koreanSummary).toContainText("앱에 등록된 모델이라 권장 크기를 씁니다.");
         expectPretendardGlyphs(await platformFontsForSelector(page, 'section[aria-labelledby="recommended"] p'));
         expectJetendardGlyphs(await platformFontsForSelector(page, ".nv-size.target"), "SemiBold");
@@ -500,7 +501,7 @@ test("recommendations use localized prose while retained technical fields keep J
         await auditVisibleTechnicalText(
                 page,
                 "deploy-technical-platform-font-audit.json",
-                2, // The two BAR size readouts on the turn-on screen.
+                3, // Two BAR size readouts plus the status chip in the app bar.
         );
         expect(
                 await page.evaluate(

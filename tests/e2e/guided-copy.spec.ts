@@ -23,7 +23,7 @@ async function collect(page: Page, locale: "en" | "ko") {
         await grab();
         await button(page, ko ? "파일 고르기" : "Choose file").click();
         await grab();
-        await button(page, ko ? "확인 완료 · 파일 만들기" : "Checked · make the file").click();
+        await button(page, ko ? "확인하고 파일 만들기" : "Confirm and make the file").click();
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(ko ? "USB에 저장하세요" : "Save to USB");
         await grab();
         await button(page, ko ? "USB에 저장" : "Save to USB").click();
@@ -52,7 +52,7 @@ async function collect(page: Page, locale: "en" | "ko") {
         for (const row of ko ? ["게임마다 켜기", "BIOS나 하드웨어를 바꿀 때"] : ["Turn on for each game", "When you change the BIOS or hardware"]) {
                 await page.getByRole("button", { name: row }).click();
                 await grab();
-                await button(page, ko ? "홈" : "Home").click();
+                await button(page, ko ? "홈으로 돌아가기" : "Back to home").click();
         }
         // BAR settings with both sections open and a pending change.
         await page.getByRole("button", { name: ko ? "BAR 설정" : "BAR Settings" }).first().click();

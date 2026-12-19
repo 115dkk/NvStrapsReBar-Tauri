@@ -23,7 +23,7 @@ export const createInitialDeploymentState = (
         const msi = usesMsiProZ690Route(snapshot);
         return {
                 snapshot,
-                displayName: msi ? "PRO Z690-A DDR4 · RTX 2080 SUPER" : "",
+                displayName: msi ? "PRO Z690-A DDR4, RTX 2080 SUPER" : "",
                 boardPath: "nativeResizableBar",
                 firmwarePath: "",
                 firmware: null,

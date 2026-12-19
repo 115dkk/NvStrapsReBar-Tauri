@@ -20,6 +20,7 @@ import {
         RouteCard,
         SizeCompare,
         Step,
+        StepLabel,
         Steps,
         TaskPanel,
         type CheckState,
@@ -62,7 +63,7 @@ export const Making = ({ ctx }: { ctx: InstallContext }) => {
         if (failed)
                 return (
                         <TaskPanel
-                                label={t("ui.stageLabelPrepare")}
+                                label={<StepLabel number={1} name={t("ui.stagePrepare")} />}
                                 title={t("ui.makingFailedTitle")}
                                 titleRef={ctx.titleRef}
                                 bar={<ActionBar hint={t("ui.makingFailedHint")} primary={{ label: t("ui.chooseAnotherFile"), icon: "folder", disabled: busy, onClick: () => { navigation.startNewPreparation(); commands.chooseFirmware(); } }} />}
@@ -74,7 +75,7 @@ export const Making = ({ ctx }: { ctx: InstallContext }) => {
                 );
         return (
                 <TaskPanel
-                        label={t("ui.stageLabelPrepare")}
+                        label={<StepLabel number={1} name={t("ui.stagePrepare")} />}
                         title={t("ui.makingTitle")}
                         titleRef={ctx.titleRef}
                         bar={<ActionBar hint={t("ui.makingHint")} primary={{ label: t(making ? "ui.makingBusy" : "ui.makeBiosFile"), busy: making, disabled: busy, onClick: commands.prepare }} />}
@@ -97,7 +98,7 @@ export const SaveToUsb = ({ ctx }: { ctx: InstallContext }) => {
         const recoveryFile = msi && view.selectedProfile?.recovery.method === "usbFlashback";
         return (
                 <TaskPanel
-                        label={t("ui.stageLabelPrepare")}
+                        label={<StepLabel number={1} name={t("ui.stagePrepare")} />}
                         title={t("ui.saveTitle")}
                         lead={t("ui.saveLead")}
                         titleRef={ctx.titleRef}
@@ -178,7 +179,7 @@ export const Guide = ({ ctx }: { ctx: InstallContext }) => {
                   : undefined;
         return (
                 <TaskPanel
-                        label={t("ui.stageLabelInstall")}
+                        label={<StepLabel number={2} name={t("ui.stageInstall")} />}
                         title={t("ui.guideTitle")}
                         lead={t(locale === "ko" ? "ui.guideLeadKorean" : "ui.guideLead")}
                         titleRef={ctx.titleRef}
@@ -216,7 +217,7 @@ export const ReturnRecord = ({ ctx }: { ctx: InstallContext }) => {
         const revision = view.plan?.revision ?? -1;
         return (
                 <TaskPanel
-                        label={t("ui.stageLabelInstall")}
+                        label={<StepLabel number={2} name={t("ui.stageInstall")} />}
                         title={t("ui.returnTitle")}
                         titleRef={ctx.titleRef}
                         bar={
@@ -252,7 +253,7 @@ export const CheckingDriver = ({ ctx }: { ctx: InstallContext }) => {
         const { t } = ctx;
         return (
                 <TaskPanel
-                        label={t("ui.stageLabelInstall")}
+                        label={<StepLabel number={2} name={t("ui.stageInstall")} />}
                         title={t("ui.checkingDriverTitle")}
                         titleRef={ctx.titleRef}
                         bar={<ActionBar hint={t("ui.checkingDriverHint")} primary={{ label: t("ui.checkWordChecking"), busy: true, onClick: () => undefined }} />}
@@ -272,7 +273,7 @@ export const Missing = ({ ctx }: { ctx: InstallContext }) => {
         };
         return (
                 <TaskPanel
-                        label={t("ui.stageLabelInstall")}
+                        label={<StepLabel number={2} name={t("ui.stageInstall")} />}
                         title={t("ui.missingTitle")}
                         lead={t("ui.missingLead")}
                         titleRef={ctx.titleRef}
@@ -307,7 +308,7 @@ export const AdminNeeded = ({ ctx }: { ctx: InstallContext }) => {
         const elevated = snapshot.platform.elevated;
         return (
                 <TaskPanel
-                        label={t("ui.stageLabelInstall")}
+                        label={<StepLabel number={2} name={t("ui.stageInstall")} />}
                         title={t(elevated ? "ui.statusUnreadableTitle" : "ui.adminNeededTitle")}
                         lead={t(elevated ? "ui.statusUnreadableLead" : "ui.adminNeededLead")}
                         titleRef={ctx.titleRef}
@@ -331,7 +332,7 @@ export const CheckFailed = ({ ctx }: { ctx: InstallContext }) => {
         const { t, locale, os, view, commands, busy } = ctx;
         return (
                 <TaskPanel
-                        label={t("ui.stageLabelInstall")}
+                        label={<StepLabel number={2} name={t("ui.stageInstall")} />}
                         title={t("ui.statusUnreadableTitle")}
                         lead={t("ui.checkFailedLead")}
                         titleRef={ctx.titleRef}
@@ -354,7 +355,7 @@ export const Mismatch = ({ ctx }: { ctx: InstallContext }) => {
         const { t, commands, busy, navigation } = ctx;
         return (
                 <TaskPanel
-                        label={t("ui.stageLabelInstall")}
+                        label={<StepLabel number={2} name={t("ui.stageInstall")} />}
                         title={t("ui.mismatchTitle")}
                         lead={t("ui.mismatchLead")}
                         titleRef={ctx.titleRef}
@@ -426,7 +427,7 @@ export const TurnOn = ({ ctx }: { ctx: InstallContext }) => {
         const failed = view.recommendationStatus === "error";
         return (
                 <TaskPanel
-                        label={t("ui.stageLabelTurnOn")}
+                        label={<StepLabel number={3} name={t("ui.stageTurnOn")} />}
                         title={t("ui.turnOnTitle")}
                         titleRef={ctx.titleRef}
                         bar={
@@ -453,7 +454,7 @@ export const RestartAfterSave = ({ ctx }: { ctx: InstallContext }) => {
         const { t, view, commands, busy } = ctx;
         return (
                 <TaskPanel
-                        label={t("ui.stageLabelTurnOn")}
+                        label={<StepLabel number={3} name={t("ui.stageTurnOn")} />}
                         title={t("ui.restartTitle")}
                         titleRef={ctx.titleRef}
                         bar={
@@ -479,7 +480,7 @@ export const CheckingResult = ({ ctx }: { ctx: InstallContext }) => {
         const failed = view.autoCheck?.stepId === "verifyResizableBar" && view.autoCheck.status === "failed";
         return (
                 <TaskPanel
-                        label={t("ui.stageLabelFinish")}
+                        label={<StepLabel number={4} name={t("ui.stageFinish")} />}
                         title={t(failed ? "ui.resultCheckFailedTitle" : "ui.resultCheckingTitle")}
                         titleRef={ctx.titleRef}
                         bar={<ActionBar hint={t("ui.resultCheckingHint")} primary={failed ? { label: t("ui.checkAgainNow"), icon: "restart", disabled: busy, onClick: commands.collectBar } : { label: t("ui.checkWordChecking"), busy: true, onClick: () => undefined }} />}
@@ -503,7 +504,7 @@ export const Done = ({ ctx }: { ctx: InstallContext }) => {
         const driverVersion = view.barEvidence?.driverVersion ?? config.rebarStatus.driverVersion;
         return (
                 <TaskPanel
-                        label={t("ui.stageLabelFinish")}
+                        label={<StepLabel number={4} name={t("ui.stageFinish")} />}
                         title={t("ui.doneTitle")}
                         titleRef={ctx.titleRef}
                         bar={<ActionBar hint={t("ui.doneHint")} primary={{ label: t("ui.done"), onClick: () => navigation.go("home") }} />}

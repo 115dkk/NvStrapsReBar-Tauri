@@ -18,6 +18,10 @@ test("a size change shows the save bar, saves through one confirmation, and retu
         await openBarSettings(page);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("BAR Settings");
         await expect(page.getByRole("switch", { name: "Resizable BAR expansion" })).toHaveAttribute("aria-checked", "true");
+        const gpu = page.locator(".nv-gpu");
+        await expect(gpu.locator(".nv-supporting")).toHaveText("Slot 01:00.0");
+        await expect(gpu.locator(".nv-label")).toHaveText(["Now", "After restart"]);
+        await expect(gpu.locator(".nv-size")).toHaveText("8 GiB");
         const size = chosen(page, "RTX 2080 SUPER size");
         await expect(size).toHaveText("Automatic (8 GiB)");
         await expect(saveBar(page)).toHaveCount(0);
@@ -26,7 +30,7 @@ test("a size change shows the save bar, saves through one confirmation, and retu
 
         await choose(page, "RTX 2080 SUPER size", "4 GiB");
         await expect(choice(page, "RTX 2080 SUPER size")).toBeFocused();
-        await expect(saveBar(page)).toContainText("1 change · RTX 2080 SUPER 8 GiB → 4 GiB");
+        await expect(saveBar(page).locator(".nv-savebar-text")).toHaveText("RTX 2080 SUPER 8 GiB → 4 GiB");
         const save = saveBar(page).getByRole("button", { name: "Save", exact: true });
         await expect(save).toBeEnabled();
         await page.screenshot({ path: `${evidence}/en-bar-settings-changed-1180.png` });
@@ -45,7 +49,7 @@ test("a size change shows the save bar, saves through one confirmation, and retu
         await expect(saveBar(page)).toHaveCount(0);
         await expect(size).toHaveText("4 GiB");
         await expect(page.getByText(/UEFI variable/)).toHaveCount(0);
-        await page.getByRole("navigation", { name: "Location" }).getByRole("button", { name: "Home" }).click();
+        await button(page, "Back to home").click();
         await expect(page.getByRole("heading", { name: "Resizable BAR is on" })).toBeVisible();
 });
 
@@ -64,10 +68,23 @@ test("revert restores the saved settings and turning expansion back on restores 
         await expect(expansion).toHaveAttribute("aria-checked", "false");
         // Sizes only matter while expansion is on.
         await expect(page.getByRole("heading", { name: "Size for each GPU" })).toHaveCount(0);
-        await expect(saveBar(page)).toContainText("1 change · Expansion off");
+        await expect(saveBar(page).locator(".nv-savebar-text")).toHaveText("Expansion off");
         await expansion.click();
         await expect(saveBar(page)).toHaveCount(0);
         await expect(size).toHaveText("Automatic (8 GiB)");
+});
+
+test("a second GPU change adds a localized count beside the first change", async ({ page }) => {
+        await openBarSettings(page, "mixed");
+        await choose(page, "RTX 2080 SUPER size", "4 GiB");
+        const summary = saveBar(page).locator(".nv-savebar-text");
+        await expect(summary).toHaveText("RTX 2080 SUPER 8 GiB → 4 GiB");
+        await expect(summary.locator(".nv-tag")).toHaveCount(0);
+        await choose(page, "Quadro RTX 4000 size", "2 GiB");
+        await expect(summary).toContainText("RTX 2080 SUPER 8 GiB → 4 GiB");
+        await expect(summary.locator(".nv-tag")).toHaveText("and 1 more");
+        await chooseLanguage(page, "한국어");
+        await expect(summary.locator(".nv-tag")).toHaveText("외 1개");
 });
 
 test("turning expansion off is confirmed as turning it off", async ({ page }) => {
@@ -84,7 +101,12 @@ test("turning expansion off is confirmed as turning it off", async ({ page }) =>
 test("advanced settings keep every firmware option, each described by its on state", async ({ page }) => {
         await page.setViewportSize({ width: 1180, height: 760 });
         await openBarSettings(page);
-        await page.getByText("Advanced · motherboard-side BAR size, BIOS change detection, sleep resume").click();
+        const advanced = page.getByTestId("advanced-settings").locator("summary");
+        await expect(advanced.locator(".nv-summary-text > span")).toHaveText([
+                "Advanced options",
+                "Motherboard-side BAR size, BIOS change detection, sleep resume",
+        ]);
+        await advanced.click();
         await expect(page.getByRole("switch", { name: "Expand GPUs the app lists to their recommended size" })).toHaveAttribute("aria-checked", "true");
         const unlisted = page.getByRole("switch", { name: "Also expand unlisted RTX 20 and GTX 16 GPUs to 2 GiB" });
         await expect(unlisted).toHaveAttribute("aria-checked", "false");
@@ -97,7 +119,7 @@ test("advanced settings keep every firmware option, each described by its on sta
         await sleep.click();
         await expect(page.getByText("Check that graphics work after waking from sleep (S3).")).toBeVisible();
         await choose(page, "Motherboard-side BAR size", "1 GiB");
-        await expect(saveBar(page)).toContainText("1 change · Advanced settings");
+        await expect(saveBar(page).locator(".nv-savebar-text")).toHaveText("Advanced settings");
         expect(await noHorizontalOverflow(page)).toBe(true);
         await page.screenshot({ path: `${evidence}/en-bar-settings-advanced-1180.png` });
 });
@@ -110,7 +132,7 @@ test("mixed apertures lead to BAR settings and stay usable at the minimum window
         await expect(page.getByTestId("bar-page")).toBeVisible();
         await expect(choice(page, "Quadro RTX 4000 다시 시작 후 크기")).toBeVisible();
         await choose(page, "Quadro RTX 4000 다시 시작 후 크기", "4 GiB");
-        await expect(saveBar(page)).toContainText("변경 1개 · Quadro RTX 4000 8 GiB → 4 GiB");
+        await expect(saveBar(page).locator(".nv-savebar-text")).toHaveText("Quadro RTX 4000 8 GiB → 4 GiB");
         expect(await noHorizontalOverflow(page)).toBe(true);
         await page.screenshot({ path: `${evidence}/ko-bar-settings-mixed-900x620.png` });
         await saveBar(page).getByRole("button", { name: "저장", exact: true }).click();
@@ -133,6 +155,7 @@ test("the settings file section saves and loads; a loaded file becomes a reviewa
         await openBarSettings(page);
         const file = page.getByTestId("settings-file");
         await expect(file).not.toHaveAttribute("open");
+        await expect(file.locator("summary .nv-summary-text > span")).toHaveText(["Settings file", "Save to a file or load from one"]);
         await file.locator("summary").click();
         await expect(file).toHaveAttribute("open", "");
         await file.getByRole("button", { name: "Save to file" }).click();
@@ -141,11 +164,11 @@ test("the settings file section saves and loads; a loaded file becomes a reviewa
         await expect(page.getByText("Settings loaded from file", { exact: true })).toBeVisible();
         await page.getByTestId("advanced-settings").locator("summary").click();
         await expect(chosen(page, "Motherboard-side BAR size")).toHaveText("1 GiB");
-        await expect(saveBar(page)).toContainText("1 change · Advanced settings");
+        await expect(saveBar(page).locator(".nv-savebar-text")).toHaveText("Advanced settings");
         await chooseLanguage(page, "한국어");
         await expect(file).toContainText("설정 파일");
         await expect(chosen(page, "메인보드 쪽 BAR 크기")).toHaveText("1 GiB");
-        await expect(saveBar(page)).toContainText("변경 1개 · 고급 설정");
+        await expect(saveBar(page).locator(".nv-savebar-text")).toHaveText("고급 설정");
         expect(await missingMessages(page)).toEqual([]);
 });
 
@@ -203,7 +226,7 @@ test("the size choice works from the keyboard as a select does (#91)", async ({ 
         await expect(list).toHaveCount(0);
         await expect(control).toBeFocused();
         await expect(chosen(page, "RTX 2080 SUPER size")).toHaveText("4 GiB");
-        await expect(saveBar(page)).toContainText("1 change · RTX 2080 SUPER 8 GiB → 4 GiB");
+        await expect(saveBar(page).locator(".nv-savebar-text")).toHaveText("RTX 2080 SUPER 8 GiB → 4 GiB");
 
         // A click outside closes the list without choosing.
         await control.click();
@@ -233,7 +256,7 @@ test("Space opens a closed size list without choosing, and on an open list choos
         await page.waitForTimeout(300);
         await expect(list).toHaveCount(0);
         await expect(control).toBeFocused();
-        await expect(saveBar(page)).toContainText("1 change · RTX 2080 SUPER 8 GiB → 64 MiB");
+        await expect(saveBar(page).locator(".nv-savebar-text")).toHaveText("RTX 2080 SUPER 8 GiB → 64 MiB");
 });
 
 test("a pointer resting on an option at the list's edge leaves the list where it is (#89)", async ({ page }) => {
@@ -287,6 +310,13 @@ test("focused text fields and drop-down controls show it on their own border (#8
         const control = choice(page, "RTX 2080 SUPER size");
         await page.getByRole("switch", { name: "Resizable BAR expansion" }).focus();
         await page.keyboard.press("Tab");
+        const info = button(page, "About BAR size");
+        await expect(info).toBeFocused();
+        await expect(page.getByRole("tooltip")).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("tooltip", { includeHidden: true })).toBeHidden();
+        await expect(info).toBeFocused();
+        await page.keyboard.press("Tab");
         await expect(control).toBeFocused();
         await expect(control).toHaveCSS("outline-style", "none");
         await expect(control).toHaveCSS("border-top-color", accent);
@@ -314,5 +344,5 @@ test("the 35-option list fits the smallest window and never covers its control (
         await page.screenshot({ path: `${evidence}/en-bar-settings-size-list-900.png` });
         await list.getByRole("option", { name: "1 GiB", exact: true }).click();
         await expect(chosen(page, "Motherboard-side BAR size")).toHaveText("1 GiB");
-        await expect(saveBar(page)).toContainText("1 change · Advanced settings");
+        await expect(saveBar(page).locator(".nv-savebar-text")).toHaveText("Advanced settings");
 });
