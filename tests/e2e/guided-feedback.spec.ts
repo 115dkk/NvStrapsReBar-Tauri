@@ -8,7 +8,7 @@ import { button, missingMessages, noHorizontalOverflow, open } from "./support";
 type Os = "windows" | "linux";
 const systems: Os[] = ["windows", "linux"];
 
-const brand = (page: Page) => button(page, "NvStrapsReBar");
+const brand = (page: Page) => button(page, "Back to home");
 const records = (page: Page) => page.getByTestId("profiles-page").getByRole("listitem");
 const deleteDialog = (page: Page) => page.getByRole("dialog", { name: "Delete this preparation record" });
 
@@ -16,7 +16,7 @@ const deleteDialog = (page: Page) => page.getByRole("dialog", { name: "Delete th
 async function makeRecord(page: Page) {
         await button(page, "Get started").click();
         await button(page, "Choose file").click();
-        await button(page, "Checked · make the file").click();
+        await button(page, "Confirm and make the file").click();
         await expect(page.getByRole("heading", { name: "Save to USB" })).toBeVisible();
 }
 
@@ -27,7 +27,7 @@ async function makeAnotherRecord(page: Page) {
         await page.getByText("Type the file location instead").click();
         await page.getByPlaceholder("Choose a vendor BIOS image or enter an absolute path").fill("C:\\Firmware\\changed-fingerprint.bin");
         await button(page, "Read file").click();
-        await button(page, "Checked · make the file").click();
+        await button(page, "Confirm and make the file").click();
         await expect(page.getByRole("heading", { name: "Save to USB" })).toBeVisible();
 }
 
@@ -95,7 +95,7 @@ for (const os of systems) {
                 await button(page, "Next").click();
                 await expect(page.getByText("The address must start with https://. Correct it or clear the field.")).toHaveCount(0);
                 await expect(page.getByRole("heading", { name: "Choose how to recover if the BIOS install fails" })).toBeVisible();
-                await button(page, "Checked · make the file").click();
+                await button(page, "Confirm and make the file").click();
                 await expect(page.getByRole("heading", { name: "Save to USB" })).toBeVisible();
         });
 
@@ -123,7 +123,18 @@ for (const os of systems) {
                 await open(page, "mixed", "en", os);
                 await button(page, "Open BAR settings").click();
                 await expect(page.getByTestId("bar-page").locator(".nv-gpu")).toHaveCount(2);
-                await expect(page.getByText(/^BAR size is an address range, not memory\./)).toHaveCount(1);
+                const info = button(page, "About BAR size");
+                const tooltip = page.getByRole("tooltip", { includeHidden: true });
+                const text = "BAR size is the size of an address range, not an amount of memory. It only comes in powers of two, so it can be larger than the VRAM. For example, a card with 11 GB of VRAM shows 16 GiB.";
+                await expect(page.getByText(text, { exact: true })).toHaveCount(1);
+                await expect(tooltip).toHaveText(text);
+                await expect(tooltip).toBeHidden();
+                await info.hover();
+                await expect(tooltip).toBeVisible();
+                await expect(tooltip).toBeInViewport({ ratio: 1 });
+                await expect(info).toHaveAccessibleDescription(text);
+                await page.getByRole("heading", { level: 1 }).hover();
+                await expect(tooltip).toBeHidden();
                 expect(await noHorizontalOverflow(page)).toBe(true);
                 expect(await missingMessages(page)).toEqual([]);
         });
@@ -139,7 +150,7 @@ for (const os of systems) {
                 const remove = records(page).first().getByRole("button", { name: "Delete this record" });
                 await remove.click();
                 const dialog = deleteDialog(page);
-                await expect(dialog).toContainText("PRO Z690-A DDR4 · RTX 2080 SUPER");
+                await expect(dialog).toContainText("PRO Z690-A DDR4, RTX 2080 SUPER");
                 await expect(dialog).toContainText("E7D25IMS.1N0");
                 await expect(dialog).toContainText("The record and the copy of the original BIOS kept on this PC are removed. Files already saved to a USB drive stay.");
                 await expect(dialog.getByRole("button")).toHaveCount(2);
@@ -183,13 +194,14 @@ for (const os of systems) {
                 await expect(records(page)).toHaveCount(2);
                 expect(await noHorizontalOverflow(page)).toBe(true);
                 const open2 = records(page).filter({ hasText: "changed-fingerprint.bin" });
-                await expect(open2).toContainText("Open now");
+                await expect(open2.locator(".nv-tag")).toHaveText("Open now");
                 await open2.getByRole("button", { name: "Delete this record" }).click();
                 await expect(deleteDialog(page)).toContainText("changed-fingerprint.bin");
                 expect(await noHorizontalOverflow(page)).toBe(true);
                 await deleteDialog(page).getByRole("button", { name: "Delete", exact: true }).click();
                 await expect(records(page)).toHaveCount(1);
-                await expect(records(page).first()).toContainText("E7D25IMS.1N0 · Open now");
+                await expect(records(page).first().locator(".nv-supporting")).toHaveText("E7D25IMS.1N0");
+                await expect(records(page).first().locator(".nv-tag")).toHaveText("Open now");
                 // Focus goes to the row that took the removed row's place.
                 await expect(records(page).first().getByRole("button", { name: "Delete this record" })).toBeFocused();
                 await records(page).first().getByRole("button", { name: /E7D25IMS\.1N0/ }).click();
@@ -226,7 +238,7 @@ test("after the open record is deleted, the next preparation starts from its fir
         // This record is made through the three choices, which leaves the install screens at the last one.
         await reachInstallQuestion(page);
         await button(page, "Next").click();
-        await button(page, "Checked · make the file").click();
+        await button(page, "Confirm and make the file").click();
         await expect(page.getByRole("heading", { name: "Save to USB" })).toBeVisible();
         await openRecords(page);
         await records(page).first().getByRole("button", { name: "Delete this record" }).click();
@@ -264,8 +276,13 @@ test("a delete that fails keeps the record and says so on the page", async ({ pa
 
 test("the brand opens home and is locked together with the menu", async ({ page }) => {
         await open(page, "not-observed");
-        await expect(brand(page)).toHaveAttribute("title", "Home");
+        await expect(page.getByRole("banner").locator("div.nv-brand")).toHaveText("NvStrapsReBar");
+        await expect(brand(page)).toHaveCount(0);
         await makeRecord(page);
+        await expect(brand(page).locator(".nv-brand-home")).toHaveText("Home");
+        await expect(brand(page).locator(".nv-brand-home")).toBeVisible();
+        await expect(brand(page).locator(".nv-brand-name")).toHaveText("NvStrapsReBar");
+        await expect(brand(page).locator(".nv-brand-name")).toBeVisible();
         await button(page, "Save to USB").click();
         await button(page, "Restart into BIOS setup").click();
         await expect(page.getByRole("dialog")).toBeVisible();
@@ -275,10 +292,12 @@ test("the brand opens home and is locked together with the menu", async ({ page 
         await brand(page).click();
         await expect(page.locator(".nv-root")).toHaveAttribute("data-page", "home");
         await expect(button(page, "Continue setup")).toBeVisible();
-        // The crumb's Home is still the only button named Home.
+        // The brand replaces the breadcrumb on the installation record, too.
         await page.getByRole("button", { name: "Menu" }).click();
         await page.getByRole("menuitem", { name: "Installation record" }).click();
-        await expect(button(page, "Home")).toHaveCount(1);
+        await expect(brand(page)).toHaveCount(1);
+        await expect(page.getByRole("navigation", { name: "Location" })).toHaveCount(0);
+        await expect(page.getByTestId("record-page").locator(".nv-tagged .nv-tag")).toHaveText("Optional");
 });
 
 test("Korean: the changed screens carry their text and fit the 900 px minimum window", async ({ page }) => {
@@ -290,6 +309,9 @@ test("Korean: the changed screens carry their text and fit the 900 px minimum wi
         await page.getByText("다른 설치·복구 방법 고르기").click();
         await button(page, "직접 고르기").click();
         await button(page, "다음").click();
+        await expect(page.locator(".nv-step-number")).toHaveText("1단계");
+        await expect(page.locator(".nv-step-name")).toHaveText("준비");
+        await expect(page.locator(".nv-step-note")).toHaveText("선택 3개 중 2번째");
         await expect(page.locator("label", { hasText: "BIOS 화면의 업데이트 도구" })).toContainText("BIOS 화면 안에 있는 M-FLASH");
         await page.getByLabel("안내서 주소 (선택)").fill("example.com");
         await button(page, "다음").click();
@@ -298,7 +320,7 @@ test("Korean: the changed screens carry their text and fit the 900 px minimum wi
         expect(await noHorizontalOverflow(page)).toBe(true);
         await page.getByLabel("안내서 주소 (선택)").fill("");
         await button(page, "다음").click();
-        await button(page, "확인 완료 · 파일 만들기").click();
+        await button(page, "확인하고 파일 만들기").click();
         await button(page, "USB에 저장").click();
         await expect(page.getByText("PC가 여러 번 다시 시작되기도 합니다.")).toBeVisible();
         expect(await noHorizontalOverflow(page)).toBe(true);

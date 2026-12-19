@@ -29,8 +29,17 @@ test("back and forward move between pages, as the mouse's side buttons do (#89)"
 test("going to the page already shown adds no history step", async ({ page }) => {
         await open(page, "expanded");
         await page.getByRole("button", { name: "BAR Settings" }).first().click();
-        await page.getByRole("button", { name: "Home", exact: true }).first().click();
-        await page.getByRole("button", { name: "NvStrapsReBar" }).click();
+        await button(page, "Back to home").click();
+        await expect(heading(page)).toHaveText("Resizable BAR is on");
+        // Home has no active link to itself. The external page is still in its own menu.
+        const openExternal = async () => {
+                await button(page, "Menu").click();
+                await page.getByRole("menuitem", { name: "Without changing the BIOS" }).click();
+                await expect(page.getByTestId("external-page")).toBeVisible();
+        };
+        await openExternal();
+        await openExternal();
+        await page.goBack();
         await expect(heading(page)).toHaveText("Resizable BAR is on");
         await page.goBack();
         await expect(heading(page)).toHaveText("BAR Settings");
@@ -55,7 +64,7 @@ test("back from an install that has started returns home", async ({ page }) => {
         await button(page, "Get started").click();
         await button(page, "Choose file").click();
         await expect(page.getByRole("heading", { name: "Check the install and recovery methods" })).toBeVisible();
-        await button(page, "Checked · make the file").click();
+        await button(page, "Confirm and make the file").click();
         await expect(page.getByRole("heading", { name: "Save to USB" })).toBeVisible();
         await page.goBack();
         await expect(shown(page)).toHaveAttribute("data-page", "home");
@@ -88,7 +97,7 @@ test("each press of the mouse's back or forward button moves one page", async ({
         };
         await open(page, "expanded");
         await page.getByRole("button", { name: "BAR Settings" }).first().click();
-        await page.getByRole("button", { name: "Home", exact: true }).first().click();
+        await button(page, "Back to home").click();
         await page.getByRole("button", { name: "When you change the BIOS or hardware" }).click();
         await expect(heading(page)).toHaveText("What to do when you change the BIOS or hardware");
         await press("back");

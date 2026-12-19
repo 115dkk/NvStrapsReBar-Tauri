@@ -871,7 +871,7 @@ describe("DeploymentWorkspaceSession", () => {
                 );
 
                 expect(session.view()).toMatchObject({
-                        displayName: "PRO Z690-A DDR4 · RTX 2080 SUPER",
+                        displayName: "PRO Z690-A DDR4, RTX 2080 SUPER",
                         recoveryMethod: "usbFlashback",
                         instructionsUrl: expect.stringContaining(
                                 "PROZ690-AWIFIDDR4",

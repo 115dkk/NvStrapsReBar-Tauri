@@ -8,10 +8,9 @@ import { recallExport } from "./export-memory";
 import { Icon } from "./icons";
 import { initialInstallUi, useGuidedNavigation } from "./navigation";
 import { OPTIONAL_FINAL_STEP, listedSteps } from "./routing";
-import { ActionBar, type ActionBarProps, ConfirmDialog, Crumb, Fact, Facts, FileCard, Notice, Result, Step, Steps, TaskHead } from "./ui";
+import { ActionBar, type ActionBarProps, ConfirmDialog, Fact, Facts, FileCard, Notice, Result, Step, Steps, TaskHead } from "./ui";
 
-const SubPage = ({ here, title, lead, titleRef, children, bar, wide = false, testId }: {
-        here: ReactNode;
+const SubPage = ({ title, lead, titleRef, children, bar, wide = false, testId }: {
         title: ReactNode;
         lead?: ReactNode;
         titleRef: Ref<HTMLHeadingElement>;
@@ -19,21 +18,17 @@ const SubPage = ({ here, title, lead, titleRef, children, bar, wide = false, tes
         bar?: ActionBarProps;
         wide?: boolean;
         testId?: string;
-}) => {
-        const { go } = useGuidedNavigation();
-        return (
+}) => (
                 <>
                         <main className="nv-home" data-testid={testId}>
                                 <div className={wide ? "nv-task-body wide" : "nv-task-body"} style={{ paddingTop: 32, gap: 24 }}>
-                                        <Crumb here={here} onHome={() => go("home")} />
                                         <TaskHead title={title} lead={lead} titleRef={titleRef} />
                                         {children}
                                 </div>
                         </main>
                         {bar && <ActionBar center {...bar} />}
                 </>
-        );
-};
+);
 
 /** BAR settings; the screen itself lives in bar-settings.tsx. */
 export const BarPage = BarSettingsPage;
@@ -45,7 +40,6 @@ export const ChangesPage = ({ titleRef }: { titleRef: Ref<HTMLHeadingElement> })
         const canExport = Boolean(snap?.config);
         return (
                 <SubPage
-                        here={t("ui.changesTitleShort")}
                         title={t("ui.changesTitle")}
                         titleRef={titleRef}
                         testId="changes-page"
@@ -80,7 +74,6 @@ export const RecordPage = ({ titleRef }: { titleRef: Ref<HTMLHeadingElement> }) 
         const remembered = view.packageReceipt ?? recallExport(view.selectedProfileId);
         return (
                 <SubPage
-                        here={t("ui.menuInstallRecord")}
                         title={t("ui.menuInstallRecord")}
                         lead={view.selectedProfile?.displayName}
                         titleRef={titleRef}
@@ -97,7 +90,7 @@ export const RecordPage = ({ titleRef }: { titleRef: Ref<HTMLHeadingElement> }) 
                                         {listedSteps(view.plan.steps, os).map((step) => (
                                                 <li key={step.id} className={`nv-check ${step.state === "completed" ? "done" : step.state === "ready" ? "running" : "waiting"}`}>
                                                         <span className="nv-check-mark" aria-hidden="true">{step.state === "completed" ? <Icon name="check" /> : null}</span>
-                                                        <span className="nv-fact-text"><span>{t(stepTitleIds[step.id])}</span><span className="nv-supporting">{t(stepKindIds[step.kind])}{step.id === OPTIONAL_FINAL_STEP ? ` · ${t("ui.optional")}` : ""}</span></span>
+                                                        <span className="nv-fact-text"><span className="nv-tagged">{t(stepTitleIds[step.id])}{step.id === OPTIONAL_FINAL_STEP && <span className="nv-tag">{t("ui.optional")}</span>}</span><span className="nv-supporting">{t(stepKindIds[step.kind])}</span></span>
                                                         <span className="nv-check-state">{t(stepStateIds[step.state])}</span>
                                                 </li>
                                         ))}
@@ -141,7 +134,7 @@ export const ProfilesPage = ({ titleRef }: { titleRef: Ref<HTMLHeadingElement> }
 
         return (
                 <>
-                        <SubPage here={t("ui.menuOpenPreparation")} title={t("ui.profilesTitle")} lead={t("ui.profilesLead")} titleRef={titleRef} testId="profiles-page">
+                        <SubPage title={t("ui.profilesTitle")} lead={t("ui.profilesLead")} titleRef={titleRef} testId="profiles-page">
                                 {attempted && view.activity?.tone === "error" && <Notice title={t("ui.taskDidNotFinish")}>{translateMessage(locale, view.activity.message, os)}</Notice>}
                                 {view.profiles.length > 0 && (
                                         <ul ref={rows} className="nv-rows">
@@ -162,8 +155,8 @@ export const ProfilesPage = ({ titleRef }: { titleRef: Ref<HTMLHeadingElement> }
                                                                         >
                                                                                 <Icon name="file" />
                                                                                 <span className="nv-row-text" id={`${id}-${index}`}>
-                                                                                        <span className="nv-strong">{profile.displayName}</span>
-                                                                                        <span className="nv-supporting">{profile.originalFirmware.fileName}{selected ? ` · ${t("ui.profileCurrent")}` : ""}</span>
+                                                                                        <span className="nv-strong nv-tagged">{profile.displayName}{selected && <span className="nv-tag ok">{t("ui.profileCurrent")}</span>}</span>
+                                                                                        <span className="nv-supporting">{profile.originalFirmware.fileName}</span>
                                                                                 </span>
                                                                                 <span className="nv-row-chevron"><Icon name="chevron" /></span>
                                                                         </button>

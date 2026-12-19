@@ -4,12 +4,49 @@ import { Icon, type IconName } from "./icons";
 
 /** Presentational pieces of the guided interface (design system nv- classes). */
 
-export const StatusChip = ({ tone, children }: { tone: "ok" | "warn" | "bad" | "muted"; children: ReactNode }) => (
+/** The status in words; `value` is a second fact (the BAR size), set apart by a rule. */
+export const StatusChip = ({ tone, children, value }: { tone: "ok" | "warn" | "bad" | "muted"; children: ReactNode; value?: ReactNode }) => (
         <span className="nv-chip" role="status">
                 <i className={`nv-dot${tone === "muted" ? "" : ` ${tone}`}`} aria-hidden="true" />
-                {children}
+                <span>{children}</span>
+                {value && <span className="nv-chip-value">{value}</span>}
         </span>
 );
+
+/** The label above a step's title: the step number in a badge, the step's name, and a note. */
+export const StepLabel = ({ number, name, note }: { number: number; name: ReactNode; note?: ReactNode }) => {
+        const { t } = useI18n();
+        return (
+                <>
+                        <span className="nv-step-number">{t("ui.stepNumber", { number })}</span>
+                        <span className="nv-step-name">{name}</span>
+                        {note && <span className="nv-step-note">{note}</span>}
+                </>
+        );
+};
+
+/** An explanation behind an information button; it opens on hover, on keyboard focus and on a press, and Escape closes it. */
+export const InfoTip = ({ label, children }: { label: string; children: ReactNode }) => {
+        const id = useId();
+        const [closed, setClosed] = useState(false);
+        return (
+                <span className={closed ? "nv-tip closed" : "nv-tip"} onMouseLeave={() => setClosed(false)}>
+                        <button
+                                type="button"
+                                className="nv-tip-button"
+                                aria-label={label}
+                                aria-describedby={`${id}-tip`}
+                                onBlur={() => setClosed(false)}
+                                onKeyDown={(event) => {
+                                        if (event.key === "Escape") setClosed(true);
+                                }}
+                        >
+                                <Icon name="info" />
+                        </button>
+                        <span className="nv-tip-text" role="tooltip" id={`${id}-tip`}>{children}</span>
+                </span>
+        );
+};
 
 export type StageNumber = 1 | 2 | 3 | 4 | 5;
 
@@ -32,9 +69,9 @@ export const StageTracker = ({ current, note }: { current: StageNumber; note?: R
                                         return (
                                                 <li key={nameId} className={`nv-stage ${state}`} aria-current={state === "current" ? "step" : undefined}>
                                                         <span className="nv-stage-mark" aria-hidden="true">{state === "done" ? <Icon name="check" /> : number}</span>
-                                                        <span className="nv-stage-name">{number} {t(nameId)}</span>
+                                                        <span className="nv-stage-name">{t(nameId)}</span>
                                                         <span className="nv-stage-sub">
-                                                                {t(state === "done" ? "ui.stageStateDone" : state === "current" ? "ui.stageStateNow" : "ui.stageStateNext")} · {t(detailId)}
+                                                                <span className="nv-sr">{t(state === "done" ? "ui.stageStateDone" : state === "current" ? "ui.stageStateNow" : "ui.stageStateNext")} </span>{t(detailId)}
                                                         </span>
                                                 </li>
                                         );
@@ -186,7 +223,7 @@ export const RouteCard = ({ icon, label, title, detail }: { icon: IconName; labe
         </div>
 );
 
-export type Choice<T extends string> = { value: T; title: string; detail: string; disabled?: boolean };
+export type Choice<T extends string> = { value: T; title: string; detail: string; disabled?: boolean; /** Why the choice cannot be used. */ problem?: string };
 
 export const Choices = <T extends string>({ name, legend, value, choices, onChange }: { name: string; legend: string; value: T | null; choices: Choice<T>[]; onChange: (value: T) => void }) => (
         <fieldset className="nv-choices" style={{ border: 0, padding: 0, margin: 0 }}>
@@ -194,7 +231,7 @@ export const Choices = <T extends string>({ name, legend, value, choices, onChan
                 {choices.map((choice) => (
                         <label key={choice.value} className={`nv-choice compact${choice.disabled ? " disabled" : ""}`}>
                                 <input type="radio" name={name} value={choice.value} checked={value === choice.value} disabled={choice.disabled} onChange={() => onChange(choice.value)} />
-                                <span className="nv-choice-text"><span className="nv-strong">{choice.title}</span><span className="nv-supporting">{choice.detail}</span></span>
+                                <span className="nv-choice-text"><span className="nv-strong nv-tagged">{choice.title}{choice.problem && <span className="nv-tag warn">{choice.problem}</span>}</span><span className="nv-supporting">{choice.detail}</span></span>
                         </label>
                 ))}
         </fieldset>
@@ -301,20 +338,11 @@ export const GpuRow = ({ name, detail, children }: { name: ReactNode; detail?: R
         </div>
 );
 
-export const Crumb = ({ here, onHome }: { here: ReactNode; onHome: () => void }) => {
-        const { t } = useI18n();
-        return (
-                <nav className="nv-crumb" aria-label={t("ui.breadcrumb")}>
-                        <button type="button" onClick={onHome}>{t("ui.home")}</button>
-                        <span className="nv-muted" aria-hidden="true">›</span>
-                        <span className="nv-muted">{here}</span>
-                </nav>
-        );
-};
-
 /** A setting row that describes its on state, with a switch at the right. While a change runs the switch shows the requested state and a spinner. */
-export const SwitchRow = ({ title, detail, checked, disabled, busy = false, onChange, card = false }: {
+export const SwitchRow = ({ title, tag, detail, checked, disabled, busy = false, onChange, card = false }: {
         title: ReactNode;
+        /** A short fact about the row, shown as a badge beside the title. */
+        tag?: ReactNode;
         detail?: ReactNode;
         checked: boolean;
         disabled?: boolean;
@@ -326,7 +354,7 @@ export const SwitchRow = ({ title, detail, checked, disabled, busy = false, onCh
         return (
                 <div className={card ? "nv-card nv-switch-row" : "nv-switch-row"}>
                         <div className="nv-fact-text">
-                                <span className="nv-strong" id={`${id}-title`}>{title}</span>
+                                <span className="nv-strong nv-tagged"><span id={`${id}-title`}>{title}</span>{tag && <span className="nv-tag" id={`${id}-tag`}>{tag}</span>}</span>
                                 {detail && <span className="nv-supporting" id={`${id}-detail`}>{detail}</span>}
                         </div>
                         {busy && <span className="nv-spinner nv-switch-busy" aria-hidden="true" />}
@@ -337,7 +365,7 @@ export const SwitchRow = ({ title, detail, checked, disabled, busy = false, onCh
                                 aria-checked={checked}
                                 aria-busy={busy || undefined}
                                 aria-labelledby={`${id}-title`}
-                                aria-describedby={detail ? `${id}-detail` : undefined}
+                                aria-describedby={[tag && `${id}-tag`, detail && `${id}-detail`].filter(Boolean).join(" ") || undefined}
                                 disabled={disabled || busy}
                                 onClick={() => onChange(!checked)}
                         />

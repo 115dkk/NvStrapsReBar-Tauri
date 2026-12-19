@@ -10,7 +10,7 @@ import type { StaticMessageId } from "../i18n-catalog";
 import type { ResizableBarGpuPresentation } from "../resizable-bar-status";
 import { Icon } from "./icons";
 import { useGuidedNavigation } from "./navigation";
-import { ActionBar, Caution, Check, Choices, ConfirmDialog, Crumb, Fact, Facts, GpuRow, Notice, SizeCompare, Step, Steps, TaskHead } from "./ui";
+import { ActionBar, Caution, Check, Choices, ConfirmDialog, Fact, Facts, GpuRow, Notice, SizeCompare, Step, StepLabel, Steps, TaskHead } from "./ui";
 
 /**
  * The route that leaves the BIOS file alone: a small EFI program runs before Windows and widens
@@ -69,13 +69,10 @@ const sameSlot = (pciBusId: string, slot: PciSlot) => {
 const gpuAt = (gpus: ResizableBarGpuPresentation[], slot: PciSlot | undefined) => (slot ? gpus.find((row) => sameSlot(row.gpu.pciBusId, slot)) : undefined);
 
 const Frame = ({ label, title, lead, titleRef, children, bar }: { label?: ReactNode; title: ReactNode; lead?: ReactNode; titleRef: Ref<HTMLHeadingElement>; children?: ReactNode; bar?: ReactNode }) => {
-        const { t } = useI18n();
-        const { go } = useGuidedNavigation();
         return (
                 <>
                         <main className="nv-home" data-testid="external-page">
                                 <div className="nv-task-body" style={{ paddingTop: 32, gap: 20 }}>
-                                        <Crumb here={t("ui.externalCrumb")} onHome={() => go("home")} />
                                         <TaskHead label={label} title={title} lead={lead} titleRef={titleRef} />
                                         {children}
                                 </div>
@@ -125,12 +122,10 @@ const Journey = ({ install }: { install: boolean }) => {
 
 const driveTitle = (t: ReturnType<typeof useI18n>["t"], drive: ExternalUsbDrive) => `${drive.root.replace(/\\$/, "")} ${drive.label || t("ui.externalUsbNoLabel")}`;
 
-const driveDetail = (t: ReturnType<typeof useI18n>["t"], drive: ExternalUsbDrive) => {
-        const facts = `${drive.fileSystem || "?"} · ${bytes(drive.totalBytes)}`;
-        if (drive.problem === "notFat") return `${facts} · ${t("ui.externalUsbNotFat")}`;
-        if (drive.problem === "foreignBootFile") return `${facts} · ${t("ui.externalUsbForeign")}`;
-        return facts;
-};
+const driveDetail = (drive: ExternalUsbDrive) => `${drive.fileSystem || "?"}, ${bytes(drive.totalBytes)}`;
+
+const driveProblem = (t: ReturnType<typeof useI18n>["t"], drive: ExternalUsbDrive) =>
+        drive.problem === "notFat" ? t("ui.externalUsbNotFat") : drive.problem === "foreignBootFile" ? t("ui.externalUsbForeign") : undefined;
 
 const UsbPicker = ({ drives, value, onChange, onRefresh, disabled }: { drives: ExternalUsbDrive[]; value: string | null; onChange: (root: string) => void; onRefresh: () => void; disabled: boolean }) => {
         const { t } = useI18n();
@@ -144,7 +139,7 @@ const UsbPicker = ({ drives, value, onChange, onRefresh, disabled }: { drives: E
                                         legend={t("ui.externalUsbTitle")}
                                         value={value}
                                         onChange={onChange}
-                                        choices={drives.map((drive) => ({ value: drive.root, title: driveTitle(t, drive), detail: driveDetail(t, drive), disabled: !drive.usable }))}
+                                        choices={drives.map((drive) => ({ value: drive.root, title: driveTitle(t, drive), detail: driveDetail(drive), problem: driveProblem(t, drive), disabled: !drive.usable }))}
                                 />}
                         <div><button type="button" className="nv-btn nv-btn-quiet" disabled={disabled} onClick={onRefresh}><Icon name="restart" />{t("ui.externalLookAgain")}</button></div>
                 </section>
@@ -290,7 +285,7 @@ const EnrollCertificate = ({ ext, titleRef, onRestart }: { ext: ExternalBootCont
                                                                         legend={t("ui.externalUsbTitle")}
                                                                         value={root}
                                                                         onChange={setRoot}
-                                                                        choices={usable.map((drive) => ({ value: drive.root, title: driveTitle(t, drive), detail: `${drive.fileSystem} · ${bytes(drive.totalBytes)}` }))}
+                                                                        choices={usable.map((drive) => ({ value: drive.root, title: driveTitle(t, drive), detail: driveDetail(drive) }))}
                                                                 />
                                                                 <span>
                                                                         <button type="button" className="nv-btn nv-btn-quiet" disabled={busy || !root} aria-busy={ext.busy === "certificate" || undefined} onClick={() => void save()}>
@@ -344,7 +339,9 @@ const Blocked = ({ ext, titleRef, onFirmwareRestart }: { ext: ExternalBootContro
         );
 };
 
-const stepLabel = (t: ReturnType<typeof useI18n>["t"], step: 1 | 2 | 3) => t(step === 1 ? "ui.externalStepDiagnose" : step === 2 ? "ui.externalStepTry" : "ui.externalStepKeep");
+const stepLabel = (t: ReturnType<typeof useI18n>["t"], step: 1 | 2 | 3) => (
+        <StepLabel number={step} name={t(step === 1 ? "ui.externalJourneyDiagnose" : step === 2 ? "ui.externalJourneyTry" : "ui.externalJourneyKeep")} />
+);
 
 type ScreenProps = { ext: ExternalBootController; active: NonNullable<ExternalActive>; titleRef: Ref<HTMLHeadingElement>; onRestart: () => void; onRemove: () => void };
 

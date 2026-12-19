@@ -847,7 +847,7 @@ fn korean_operator_instructions(
     line(match (profile.recovery.method, recovery_shortcut_file_name) {
         (RecoveryMethod::None, _) => "1. 이 보드에는 설치가 실패했을 때 원본 BIOS를 되돌릴 방법이 없습니다. recovery/original-firmware.bin은 지우지 마세요. 수리점이나 SPI 프로그래머로 되돌릴 때 필요합니다.".into(),
         (_, Some(file_name)) => format!(
-            "1. 복구 수단을 먼저 준비하세요. {file_name} 파일이 USB 맨 위에 있는지 확인하세요."
+            "1. 복구 수단을 먼저 준비하세요. {file_name} 파일이 USB의 최상위 폴더에 있는지 확인하세요."
         ),
         (_, None) => "1. 복구 수단을 먼저 준비하세요. 복구 메모에 따라 recovery/original-firmware.bin을 준비하세요.".into(),
     });
@@ -1809,7 +1809,7 @@ mod tests {
                 .all(|file| file.relative_path != "MSI.ROM")
         );
         let korean = fs::read_to_string(receipt.package_path.join("DEPLOYMENT.ko.txt")).unwrap();
-        assert!(korean.contains("MSI.ROM 파일이 USB 맨 위에 있는지 확인하세요."));
+        assert!(korean.contains("MSI.ROM 파일이 USB의 최상위 폴더에 있는지 확인하세요."));
         let english = fs::read_to_string(receipt.package_path.join("DEPLOYMENT.txt")).unwrap();
         assert!(english.contains("Recovery copy: ../MSI.ROM"));
 

@@ -15,7 +15,11 @@ async function reachLegacyAnalysis(page: Page, path?: string) {
         await page.getByText("Choose other install and recovery methods").click();
         await button(page, "Choose manually").click();
         await expect(page.getByRole("heading", { name: "Choose whether BIOS setup has a Re-Size BAR item" })).toBeVisible();
-        await expect(page.getByText("Step 1 · Prepare · Choice 1 of 3")).toBeVisible();
+        const label = page.locator(".nv-step-label");
+        await expect(label).toBeVisible();
+        await expect(label.locator(".nv-step-number")).toHaveText("Step 1");
+        await expect(label.locator(".nv-step-name")).toHaveText("Prepare");
+        await expect(label.locator(".nv-step-note")).toHaveText("Choice 1 of 3");
         await page.getByText("Only Above 4G Decoding").click();
         await button(page, "Next").click();
         await expect(page.getByRole("heading", { name: "Choose the extra patches for this BIOS file" })).toBeVisible();
@@ -26,6 +30,11 @@ test("legacy analysis preselects only the recommended safe rule and keeps the le
         await reachLegacyAnalysis(page);
         const safeRule = page.locator("label", { hasText: "Above 4G decoding compatibility rule" });
         await expect(safeRule.getByRole("checkbox")).toBeChecked();
+        await expect(page.locator(".nv-pills .nv-tag")).toHaveText(["applicable 2", "absent 1", "blocked 1"]);
+        const requires = page.locator("label", { hasText: "DSDT resource-window compatibility patch" }).locator(".nv-tagged");
+        await expect(requires).toContainText("Requires");
+        await expect(requires.locator(".nv-tag")).toHaveText("DSDT modification");
+        await expect(page.locator(".nv-route .nv-label")).toHaveText("Blocked");
         await expect(page.getByText(/does not support the compressed section/i)).toBeVisible();
         await page.screenshot({ path: `${evidence}/en-legacy-analysis-1180.png` });
         await button(page, "Next").click();
@@ -33,7 +42,7 @@ test("legacy analysis preselects only the recommended safe rule and keeps the le
         await expect(page.getByRole("heading", { name: "Choose how to install the BIOS" })).toBeVisible();
         await button(page, "Next").click();
         await expect(page.getByRole("heading", { name: "Choose how to recover if the BIOS install fails" })).toBeVisible();
-        await button(page, "Checked · make the file").click();
+        await button(page, "Confirm and make the file").click();
         await button(page, "Save to USB").click();
         await expect(page.getByText("Turn on Re-Size BAR")).toHaveCount(0);
         await expect(page.getByText("Turn on Above 4G Decoding")).toBeVisible();

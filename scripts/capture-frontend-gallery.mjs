@@ -71,7 +71,7 @@ async function toRoutes(page, locale) {
 
 async function toSave(page, locale) {
   await toRoutes(page, locale);
-  await button(page, t(locale, "Checked · make the file", "확인 완료 · 파일 만들기")).click();
+  await button(page, t(locale, "Confirm and make the file", "확인하고 파일 만들기")).click();
   await heading(page, t(locale, "Save to USB", "USB에 저장하세요"));
 }
 
@@ -112,7 +112,7 @@ async function toGames(page, locale) {
 async function toBarSettings(page, locale) {
   await open(page, { state: "expanded", locale });
   await page.getByRole("button", { name: t(locale, "BAR Settings", "BAR 설정") }).first().click();
-  await page.getByText(t(locale, "Advanced", "고급"), { exact: false }).first().click();
+  await page.getByTestId("advanced-settings").locator("summary").click();
 }
 
 async function toExternal(page, locale) {

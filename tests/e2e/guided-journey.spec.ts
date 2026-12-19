@@ -1,5 +1,15 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { button, evidence, missingMessages, noHorizontalOverflow, open, reachGuide, restartIntoBiosAndReturn, screen } from "./support";
+
+async function expectCurrentStage(page: Page, number: number, name: string) {
+        const stage = page.locator(".nv-stage.current");
+        await expect(stage).toHaveAttribute("aria-current", "step");
+        await expect(stage.locator(".nv-stage-mark")).toHaveText(String(number));
+        await expect(stage.locator(".nv-stage-name")).toHaveText(name);
+        await expect(stage.locator(".nv-stage-sub .nv-sr")).toHaveText("Now");
+        await expect(page.locator(".nv-step-number")).toHaveText(`Step ${number}`);
+        await expect(page.locator(".nv-step-name")).toHaveText(name);
+}
 
 test("the guided install runs from home to the observed size, one task per screen", async ({ page }) => {
         await page.setViewportSize({ width: 1180, height: 760 });
@@ -7,7 +17,8 @@ test("the guided install runs from home to the observed size, one task per scree
 
         // Home: value first, then the user's steps and what is needed.
         await expect(page.getByRole("heading", { name: "You can turn on Resizable BAR" })).toBeVisible();
-        await expect(page.getByText("This PC · RTX 2080 SUPER · this boot")).toBeVisible();
+        await expect(page.locator(".nv-step-label")).toHaveText("RTX 2080 SUPER");
+        await expect(page.locator(".nv-step-label")).toBeVisible();
         await expect(page.getByRole("img", { name: "Now 256 MiB, 8 GiB when on" })).toBeVisible();
         await expect(page.getByRole("heading", { name: "Your steps" })).toBeVisible();
         await expect(page.getByRole("complementary", { name: "Setup progress" })).toHaveCount(0);
@@ -17,16 +28,17 @@ test("the guided install runs from home to the observed size, one task per scree
         await expect(screen(page)).toHaveAttribute("data-screen", "pickFirmware");
         await expect(page.getByRole("heading", { name: "Choose the motherboard BIOS file" })).toBeFocused();
         await expect(page.getByText(/This PC's motherboard is .*PRO Z690-A DDR4/)).toBeVisible();
-        await expect(page.locator(".nv-stage.current")).toContainText("1 Prepare");
+        await expectCurrentStage(page, 1, "Prepare");
 
         await button(page, "Choose file").click();
         await expect(page.getByRole("heading", { name: "Check the install and recovery methods" })).toBeVisible();
         await expect(page.getByText("E7D25IMS.1N0", { exact: true })).toBeVisible();
+        await expect(page.locator(".nv-file-body .nv-supporting")).toHaveText("32 MiB");
         await expect(page.getByText("M-FLASH", { exact: true })).toBeVisible();
         await expect(page.getByText("Flash BIOS Button", { exact: true })).toBeVisible();
         await page.screenshot({ path: `${evidence}/en-02-routes-1180.png` });
 
-        await button(page, "Checked · make the file").click();
+        await button(page, "Confirm and make the file").click();
         await expect(page.getByRole("heading", { name: "Save to USB" })).toBeVisible();
         await expect(page.getByText("The install BIOS file is ready")).toBeVisible();
         await expect(page.getByText("MSI.ROM for recovery")).toBeVisible();
@@ -34,7 +46,7 @@ test("the guided install runs from home to the observed size, one task per scree
 
         await button(page, "Save to USB").click();
         await expect(page.getByRole("heading", { name: "Install it in BIOS setup" })).toBeVisible();
-        await expect(page.locator(".nv-stage.current")).toContainText("2 Install");
+        await expectCurrentStage(page, 2, "Install");
         await expect(page.getByText("In M-FLASH, choose E7D25IMS.1N0 in the flash folder.")).toBeVisible();
         await expect(page.getByRole("note")).toContainText("Flash BIOS button");
         await page.screenshot({ path: `${evidence}/en-04-guide-1180.png` });
@@ -57,7 +69,7 @@ test("the guided install runs from home to the observed size, one task per scree
         // Recording both facts runs the driver check on its own.
         await button(page, "Record install and settings").click();
         await expect(page.getByRole("heading", { name: "Ready to turn on Resizable BAR" })).toBeVisible();
-        await expect(page.locator(".nv-stage.current")).toContainText("3 Turn on");
+        await expectCurrentStage(page, 3, "Turn on");
         await expect(page.getByText("NvStrapsReBar is running")).toBeVisible();
         await page.screenshot({ path: `${evidence}/en-07-turn-on-1180.png` });
 
@@ -125,7 +137,7 @@ test("Korean install stays readable at the 900 px minimum window", async ({ page
         await expect(page.getByRole("heading", { name: "설치와 복구 방법을 확인하세요" })).toBeVisible();
         expect(await noHorizontalOverflow(page)).toBe(true);
         await page.screenshot({ path: `${evidence}/ko-02-routes-900.png` });
-        await button(page, "확인 완료 · 파일 만들기").click();
+        await button(page, "확인하고 파일 만들기").click();
         await button(page, "USB에 저장").click();
         await expect(page.getByRole("heading", { name: "BIOS 화면에서 설치하세요" })).toBeVisible();
         await expect(page.getByText("이 순서를 휴대폰으로 찍어 두세요. USB의 DEPLOYMENT.ko.txt에도 있습니다.")).toBeVisible();

@@ -6,6 +6,7 @@ const paths = {
         checkCircle: <><circle cx="12" cy="12" r="9" /><path d="M8 12.5l2.8 2.8L16 10" /></>,
         chevron: <path d="M9 6l6 6-6 6" />,
         arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
+        back: <path d="M19 12H5M11 6l-6 6 6 6" />,
         file: <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /></>,
         usb: <><path d="M9 3h6v5H9z" /><path d="M7 8h10v7a5 5 0 0 1-10 0z" /><path d="M12 13v3" /></>,
         restart: <><path d="M20 12a8 8 0 1 1-2.34-5.66" /><path d="M20 4v5h-5" /></>,

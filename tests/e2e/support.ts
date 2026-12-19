@@ -50,7 +50,7 @@ export async function reachGuide(page: Page) {
         await button(page, "Get started").click();
         await button(page, "Choose file").click();
         await expect(page.getByRole("heading", { name: "Check the install and recovery methods" })).toBeVisible();
-        await button(page, "Checked · make the file").click();
+        await button(page, "Confirm and make the file").click();
         await expect(page.getByRole("heading", { name: "Save to USB" })).toBeVisible();
         await button(page, "Save to USB").click();
         await expect(page.getByRole("heading", { name: "Install it in BIOS setup" })).toBeVisible();

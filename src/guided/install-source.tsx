@@ -12,7 +12,7 @@ import type { HostOs } from "../platform";
 import { Icon } from "./icons";
 import type { InstallContext } from "./install-context";
 import { pageAvailable } from "./routing";
-import { ActionBar, Caution, Choices, ConfirmDialog, FileCard, Notice, RouteCard, Step, Steps, TaskPanel } from "./ui";
+import { ActionBar, Caution, Choices, ConfirmDialog, FileCard, Notice, RouteCard, Step, StepLabel, Steps, TaskPanel } from "./ui";
 
 export const installMethodIds: Record<FirmwareInstallMethod, { title: StaticMessageId; detail: StaticMessageId }> = {
         firmwareSetupUtility: { title: "ui.methodSetupUtility", detail: "ui.methodSetupUtilityDetail" },
@@ -44,14 +44,14 @@ const ChosenFile = ({ ctx }: { ctx: InstallContext }) => {
         return (
                 <FileCard
                         name={view.firmware.fileName}
-                        meta={t("ui.fileRead", { size: fileSize(view.firmware.byteLength) })}
+                        meta={fileSize(view.firmware.byteLength)}
                         action={{ label: t("ui.otherFile"), onClick: commands.chooseFirmware, disabled: busy }}
                 />
         );
 };
 
 const stageLabel = (ctx: InstallContext, question?: 1 | 2 | 3) =>
-        question ? ctx.t("ui.stageLabelPrepareQuestion", { number: question }) : ctx.t("ui.stageLabelPrepare");
+        <StepLabel number={1} name={ctx.t("ui.stagePrepare")} note={question && ctx.t("ui.choiceOfThree", { number: question })} />;
 
 /**
  * Reading the file and making the record start on these screens, so their failures show here too,
@@ -188,7 +188,11 @@ export const LegacyAnalysis = ({ ctx }: { ctx: InstallContext }) => {
                                 return (
                                         <section className="nv-group" key={catalog.catalog} aria-labelledby={`catalog-${catalog.catalog}`}>
                                                 <h2 className="nv-section" id={`catalog-${catalog.catalog}`}>{t(catalogLabelIds[catalog.catalog])}</h2>
-                                                <p className="nv-supporting">{n(applicable.length)} {t("ui.applicable")} · {n(absent.length)} {t("ui.absent")} · {n(blocked.length)} {t("ui.blockedState")}</p>
+                                                <p className="nv-pills">
+                                                        <span className="nv-tag ok">{t("ui.applicable")} {n(applicable.length)}</span>
+                                                        <span className="nv-tag">{t("ui.absent")} {n(absent.length)}</span>
+                                                        <span className={blocked.length ? "nv-tag warn" : "nv-tag"}>{t("ui.blockedState")} {n(blocked.length)}</span>
+                                                </p>
                                                 {applicable.length ? (
                                                         <div className="nv-choices">
                                                                 {applicable.map((rule) => {
@@ -198,8 +202,8 @@ export const LegacyAnalysis = ({ ctx }: { ctx: InstallContext }) => {
                                                                                         <input type="checkbox" checked={view.selectedLegacyRules.includes(key)} onChange={(event) => commands.toggleLegacyRule(key, event.target.checked)} />
                                                                                         <span className="nv-choice-text">
                                                                                                 <span className="nv-strong">{t(legacyRuleDescriptionId(rule.ruleId))}{rule.recommended && <> <span className="nv-tag ok">{t("ui.recommended")}</span></>}</span>
-                                                                                                <span className="nv-supporting">{t("ui.ruleExactMatches", { count: n(rule.expectedMatches!) })} · {t("ui.section")} 0x{rule.sectionType.toString(16).padStart(2, "0")}</span>
-                                                                                                {rule.requiredRisks.length > 0 && <span className="nv-supporting">{t("ui.requires")} {rule.requiredRisks.map((risk) => t(riskLabelIds[risk])).join(" · ")}</span>}
+                                                                                                <span className="nv-supporting">{t("ui.ruleExactMatches", { count: n(rule.expectedMatches!) })}</span>
+                                                                                                {rule.requiredRisks.length > 0 && <span className="nv-supporting nv-tagged">{t("ui.requires")}{rule.requiredRisks.map((risk) => <span key={risk} className="nv-tag warn">{t(riskLabelIds[risk])}</span>)}</span>}
                                                                                         </span>
                                                                                 </label>
                                                                         );
@@ -208,7 +212,7 @@ export const LegacyAnalysis = ({ ctx }: { ctx: InstallContext }) => {
                                                 ) : <p className="nv-supporting">{t("ui.noApplicableRulesInThisCatalog")}</p>}
                                                 {absent.length > 0 && <p className="nv-supporting">{t("ui.rulesAbsentFromImage", { count: n(absent.length) })}</p>}
                                                 {blocked.map((rule) => (
-                                                        <RouteCard key={rule.ruleId} icon="alert" title={`${t("ui.blocked")} · ${t(legacyRuleDescriptionId(rule.ruleId))}`} detail={t(legacyRuleBlockedReasonId(rule.ruleId))} />
+                                                        <RouteCard key={rule.ruleId} icon="alert" label={t("ui.blocked")} title={t(legacyRuleDescriptionId(rule.ruleId))} detail={t(legacyRuleBlockedReasonId(rule.ruleId))} />
                                                 ))}
                                         </section>
                                 );

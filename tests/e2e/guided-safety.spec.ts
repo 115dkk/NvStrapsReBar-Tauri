@@ -9,7 +9,7 @@ test("an unregistered Turing GPU gets a fallback rule at its exact slot", async 
         await page.getByPlaceholder("Choose a vendor BIOS image or enter an absolute path").fill("C:\\Firmware\\changed-fingerprint.bin");
         await button(page, "Read file").click();
         await expect(page.getByText("changed-fingerprint.bin", { exact: true })).toBeVisible();
-        await button(page, "Checked · make the file").click();
+        await button(page, "Confirm and make the file").click();
         await button(page, "Save to USB").click();
         await button(page, "Restart into BIOS setup").click();
         await page.getByRole("dialog").getByRole("button", { name: "Restart", exact: true }).click();
@@ -29,7 +29,7 @@ test("a hardware mismatch stops the install and offers to prepare again", async 
         await button(page, "Compare with this PC").click();
         await expect(page.getByRole("alert")).toContainText("Hardware check found 1 difference");
         await expect(page.getByText("Current machine, GPU topology, BIOS, and preserved source match the profile.")).toHaveCount(0);
-        await button(page, "Home").click();
+        await button(page, "Back to home").click();
         await button(page, "Continue setup").click();
         await expect(page.getByRole("heading", { name: "This PC differs from the first check" })).toBeVisible();
         await expect(button(page, "Restart into BIOS setup")).toHaveCount(0);
@@ -60,7 +60,7 @@ test("an NvStrapsReBar left by an earlier install does not skip the BIOS steps f
         await page.getByRole("button", { name: "Menu" }).click();
         await page.getByRole("menuitem", { name: "Prepare another BIOS file" }).click();
         await button(page, "Choose file").click();
-        await button(page, "Checked · make the file").click();
+        await button(page, "Confirm and make the file").click();
         await button(page, "Save to USB").click();
         await expect(page.getByRole("heading", { name: "Install it in BIOS setup" })).toBeVisible();
         // Reopening the app in the same boot keeps the steps: nothing was restarted since the save.

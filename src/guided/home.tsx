@@ -76,7 +76,7 @@ export const Home = ({ titleRef }: { titleRef: Ref<HTMLHeadingElement> }) => {
         const state = homeState(snap, rebarStatus.tone, continuing);
         const errorNotice = error && <Notice title={t("ui.taskDidNotFinish")}>{translateMessage(locale, error, os)}</Notice>;
         const currentGpu = rebarStatus.gpus.find((row) => row.gpu.state === "legacy256MiB") ?? rebarStatus.gpus[0];
-        const eyebrow = currentGpu ? t("ui.homeEyebrowGpu", { gpu: currentGpu.gpu.productName.replace(/^NVIDIA GeForce /, "") }) : t("ui.homeEyebrow");
+        const eyebrow = currentGpu?.gpu.productName.replace(/^NVIDIA GeForce /, "");
         const disabled = busy || Boolean(view.busyAction);
 
         if (state === "continue") {
@@ -95,12 +95,14 @@ export const Home = ({ titleRef }: { titleRef: Ref<HTMLHeadingElement> }) => {
                 return (
                         <HomeFrame>
                                 {errorNotice}
-                                <TaskHead label={t("ui.homeEyebrow")} title={t("ui.homeOnTitle")} titleRef={titleRef} />
+                                <TaskHead title={t("ui.homeOnTitle")} titleRef={titleRef} />
                                 <GpuRows />
                                 <HomeRows />
-                                <p className="nv-meta">
-                                        {[rebarStatus.driverVersion && t("ui.homeMetaDriver", { version: rebarStatus.driverVersion }), identity && `BIOS ${identity.biosVersion}`, identity && `${identity.boardManufacturer} ${identity.boardProduct}`].filter(Boolean).join(" · ")}
-                                </p>
+                                <dl className="nv-meta-list">
+                                        {identity && <div><dt>{t("ui.homeMetaBoard")}</dt><dd>{identity.boardManufacturer} {identity.boardProduct}</dd></div>}
+                                        {identity && <div><dt>{t("ui.homeMetaBios")}</dt><dd>{identity.biosVersion}</dd></div>}
+                                        {rebarStatus.driverVersion && <div><dt>{t("ui.homeMetaDriver")}</dt><dd>{rebarStatus.driverVersion}</dd></div>}
+                                </dl>
                         </HomeFrame>
                 );
         }
@@ -111,7 +113,6 @@ export const Home = ({ titleRef }: { titleRef: Ref<HTMLHeadingElement> }) => {
                         <HomeFrame bar={<ActionBar center hint={t("ui.homeSavedSettingsApplyAfterRestart")} primary={{ label: t("ui.openBarSettings"), onClick: () => go("bar"), disabled }} />}>
                                 {errorNotice}
                                 <TaskHead
-                                        label={t("ui.homeEyebrow")}
                                         title={t(state === "mixed" ? "ui.homeMixedTitle" : "ui.homeOffTitle")}
                                         lead={state === "mixed" && legacyGpus.length ? t("ui.homeMixedLead", { gpu: legacyGpus.join(", ") }) : t("ui.homeOffLead")}
                                         titleRef={titleRef}
@@ -183,7 +184,7 @@ export const Home = ({ titleRef }: { titleRef: Ref<HTMLHeadingElement> }) => {
                         )}
                 >
                         {errorNotice}
-                        <TaskHead label={t("ui.homeEyebrow")} title={t(blockedState.title)} lead={t(blockedState.lead)} titleRef={titleRef} />
+                        <TaskHead title={t(blockedState.title)} lead={t(blockedState.lead)} titleRef={titleRef} />
                         <ul className="nv-checklist">
                                 {turing
                                         ? <Check state="done" label={t("ui.homeCheckGpu", { gpu: turing.name })} word={t("ui.checkWordSupported")} />

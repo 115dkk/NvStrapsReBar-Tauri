@@ -21,9 +21,9 @@ export const ResizableBarChip = () => {
         const size = largestBar(rebarStatus.gpus.map((row) => row.gpu.bar1TotalBytes));
         switch (rebarStatus.tone) {
                 case "expanded":
-                        return <StatusChip tone="ok">{size ? t("ui.chipOnWithSize", { size }) : t("ui.chipOn")}</StatusChip>;
+                        return <StatusChip tone="ok" value={size}>{t("ui.chipOn")}</StatusChip>;
                 case "legacy":
-                        return <StatusChip tone="warn">{size ? t("ui.chipOffWithSize", { size }) : t("ui.chipOff")}</StatusChip>;
+                        return <StatusChip tone="warn" value={size}>{t("ui.chipOff")}</StatusChip>;
                 case "mixed":
                         return <StatusChip tone="warn">{t("ui.chipMixed")}</StatusChip>;
                 case "loading":
@@ -84,7 +84,15 @@ export const AppBar = () => {
 
         return (
                 <header className="nv-appbar">
-                        <button type="button" className="nv-brand" title={t("ui.home")} disabled={locked} onClick={() => navigation.go("home")}><Icon name="chip" /><span>NvStrapsReBar</span></button>
+                        {navigation.page === "home" ? (
+                                <div className="nv-brand"><Icon name="chip" /><span>NvStrapsReBar</span></div>
+                        ) : (
+                                // Away from home the brand is the way back: an outlined button that says so.
+                                <button type="button" className="nv-brand nv-brand-back" aria-label={t("ui.backToHome")} disabled={locked} onClick={() => navigation.go("home")}>
+                                        <span className="nv-brand-home"><Icon name="back" />{t("ui.home")}</span>
+                                        <span className="nv-brand-name"><Icon name="chip" /><span>NvStrapsReBar</span></span>
+                                </button>
+                        )}
                         <div className="nv-appbar-spacer" />
                         <ResizableBarChip />
                         <button
