@@ -204,7 +204,7 @@ test("external route with Secure Boot on after the certificate is enrolled", asy
   await app.step("The route starts with Secure Boot on", async () => {
     const page = app.page;
     await openPage(app);
-    await expect(page.locator(".nv-check").filter({ hasText: "Secure Boot" })).toContainText("On · certificate added");
+    await expect(page.locator(".nv-check").filter({ hasText: "Secure Boot" })).toContainText("On (certificate added)");
     await button(page, "Prepare the check").click();
     await expect(heading(page, "Start once from the USB drive")).toBeVisible();
     expect((await readMachine(app.machineFile)).rebootRequests.map(request => request.kind)).toEqual(["firmwareSetup"]);
