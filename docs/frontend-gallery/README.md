@@ -36,14 +36,14 @@ uploads them as the `linux-gallery` artifact, and the files here are copied from
 
 After NvStrapsReBar has expanded the GPU, home shows its BAR size and links to the rest of the app:
 BAR Settings, the per-game switches, steps for a BIOS or hardware change, and the
-experimental route that leaves the BIOS alone.
+route that leaves the BIOS alone.
 
 ![English home screen with Resizable BAR on at 8 GiB](01-home-on-en-1180x760.png)
 
 ### 2. 처음 여는 화면 · 한국어, 1180 × 760
 
 드라이버가 아직 실행된 적 없는 PC에서 앱을 열면 나오는 화면입니다. 지금 BAR 크기와 켰을 때의 크기, 사용자가
-할 일 세 가지, 준비물, 설치 전에 확인한 항목이 나옵니다. 'BIOS 수정 없이'를 누르면 BIOS를 고치지 않는 실험용
+할 일 세 가지, 준비물, 설치 전에 확인한 항목이 나옵니다. 'BIOS 수정 없이'를 누르면 BIOS를 고치지 않는
 방식으로 넘어갑니다.
 
 ![한국어 첫 화면: 256 MiB에서 8 GiB로 늘어나는 크기와 할 일 목록](02-home-start-ko-1180x760.png)
@@ -119,7 +119,7 @@ setting.
 
 ### 12. BIOS를 고치지 않는 방식 · 한국어, 1180 × 760
 
-실험용 방식입니다. PC를 켤 때 작은 EFI 프로그램을 Windows보다 먼저 실행해 GPU의 BAR 크기를 늘리고, BIOS
+PC를 켤 때 작은 EFI 프로그램을 Windows보다 먼저 실행해 GPU의 BAR 크기를 늘리고, BIOS
 파일은 그대로 둡니다. USB에서 시험해 보거나 이 PC의 EFI 시스템 파티션에 설치할 수 있습니다.
 
 ![한국어 'BIOS 수정 없이' 화면](12-external-ko-1180x760.png)

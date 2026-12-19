@@ -69,7 +69,8 @@ Linux 앱에서는 같은 화면에 항목이 둘 적습니다.
 
 Windows 앱에만 있는 것이 둘이고, 이유는 서로 다릅니다. 게임마다 켜기는 NVIDIA의 Windows 드라이버에
 있는 게임별 프로필을 고치는데, Linux에는 그 프로필이 없어 넣을 수 없습니다. BIOS를 고치지 않는
-방식은 아직 실제 PC에서 확인되지 않은 실험이라 뺐습니다. 확인된 뒤에 Linux로 옮깁니다.
+방식은 실제 PC 한 대에서 작동을 확인했을 뿐이고, 여러 보드에서 안정적인지는 아직 확인하지 못했습니다.
+그래서 Linux 지원은 미뤘습니다.
 
 ## 필요한 것
 
@@ -101,11 +102,12 @@ M-FLASH 설치와 Flash BIOS Button 복구 방법을 앱이 미리 채워 주고
 
 드라이버가 들어갈 부분에 제조사 서명이 걸려 있어 고친 BIOS 파일을 받지 않는 보드도 있습니다
 ([이슈 #54](https://github.com/115dkk/NvStrapsReBar-Tauri/issues/54)). 앱은 그런 파일을 만들기 전에
-알려 줍니다. 이런 보드를 위해 BIOS를 건드리지 않는 실험용 방법도 있습니다. USB나, 별도 부팅 항목을
+알려 줍니다. 이런 보드를 위해 BIOS를 건드리지 않는 방법도 있습니다. USB나, 별도 부팅 항목을
 만든 EFI 시스템 파티션에서 작은 EFI 프로그램을 Windows보다 먼저 실행해 GPU의 BAR1을 옮깁니다.
 릴리스 빌드는 서명되어 있어, BIOS 설정에서 프로젝트 인증서를 한 번 등록하면 Secure Boot를 켠 채
-쓸 수 있습니다(방법은 앱이 안내합니다). 부팅 화면을 출력하는 GPU는 옮기지 못하며, 아직 QEMU에서만
-돌려 봤습니다([자세히](docs/EXTERNAL_EFI.md)).
+쓸 수 있습니다(방법은 앱이 안내합니다). 부팅 화면을 출력하는 GPU는 옮기지 못합니다. Windows 앱에서
+지원하며, 지금까지 실제 보드 한 대에서 Secure Boot를 끄고 USB로 부팅해 작동을 확인했습니다. 다른 보드,
+PC에 설치하는 방식, Secure Boot를 켠 실제 보드의 결과는 아직 없습니다([자세히](docs/EXTERNAL_EFI.md)).
 
 앱은 Windows x64와 Linux x86-64에서 돕니다([docs/LINUX.md](docs/LINUX.md)). 게임마다
 켜기는 NVIDIA의 Windows 드라이버 API를 쓰므로 Windows에만 있습니다. macOS에는 Turing GPU용 NVIDIA

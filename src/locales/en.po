@@ -2402,16 +2402,13 @@ msgid "ui.externalCrumb"
 msgstr "Without changing the BIOS"
 
 msgid "ui.homeRowExternalDetail"
-msgstr "Experimental · runs before Windows instead of flashing the BIOS"
+msgstr "A small program runs before Windows; the BIOS file stays unchanged"
 
 msgid "ui.homeStartExternal"
 msgstr "Without changing the BIOS"
 
 msgid "ui.externalOpenFromWarning"
 msgstr "Try without changing the BIOS file"
-
-msgid "ui.externalExperimental"
-msgstr "Experimental"
 
 msgid "ui.externalTitle"
 msgstr "Turn on Resizable BAR without changing the BIOS"
@@ -2512,10 +2509,10 @@ msgid "ui.externalWordPausedOnRestart"
 msgstr "Pauses for each restart"
 
 msgid "ui.externalCautionTitle"
-msgstr "Not tested on a physical motherboard yet"
+msgstr "It cannot resize a GPU that is displaying the screen"
 
 msgid "ui.externalCautionDetail"
-msgstr "A GPU displaying the screen cannot be resized. If the check reports this, connect the monitor to the motherboard and set the BIOS to use integrated graphics first."
+msgstr "If the check reports this, connect the monitor to the motherboard and set the BIOS to use integrated graphics first."
 
 msgid "ui.externalChooseHintUsb"
 msgstr "The check program goes on the USB drive first."

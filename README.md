@@ -74,8 +74,9 @@ The Linux app shows the same screen with two rows fewer:
 
 Two parts of the app are for Windows only, each for its own reason. The per-game switches are
 missing on Linux because what they change does not exist there: they edit the per-game profiles of
-NVIDIA's Windows driver. The route that leaves the BIOS alone is missing because it is an
-experiment that has not been proven on a real PC yet. It will be brought to Linux after it has.
+NVIDIA's Windows driver. The route that leaves the BIOS alone is missing because it has only
+been shown to work on one real PC, which does not show that it is stable. Its Linux port waits for
+more results.
 
 ## What you need
 
@@ -107,11 +108,13 @@ choose the routes yourself.
 
 Some boards refuse a changed BIOS file because the maker's signature covers the part the driver
 goes into ([issue #54](https://github.com/115dkk/NvStrapsReBar-Tauri/issues/54)); the app warns
-before it makes such a file. For those boards it also has an experimental route that leaves the BIOS
+before it makes such a file. For those boards it also has a route that leaves the BIOS
 alone: a small EFI program runs before Windows from a USB drive, or from the EFI system partition
 with its own boot entry, and moves the GPU's BAR1. Release builds are signed, so Secure Boot can stay
 on once you add the project's certificate in BIOS setup (the app shows how). It cannot move a GPU that
-shows the boot picture, and has only run on QEMU so far ([details](docs/EXTERNAL_EFI.md)).
+shows the boot picture. It is offered on Windows and has worked on one physical board so far, from a
+USB drive with Secure Boot off; other boards, the installed mode and Secure Boot on a physical board
+are still unreported ([details](docs/EXTERNAL_EFI.md)).
 
 The app runs on Windows x64 and on Linux x86-64 ([docs/LINUX.md](docs/LINUX.md)). The
 per-game switches are on Windows only, because they go through NVIDIA's Windows driver API. macOS

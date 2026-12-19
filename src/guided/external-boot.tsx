@@ -188,7 +188,6 @@ const Choose = ({ ext, titleRef }: { ext: ExternalBootController; titleRef: Ref<
         const target = rebarStatus.gpus.find((row) => row.gpu.state === "legacy256MiB")?.gpu.patchConfiguration.targetSizeBytes ?? null;
         return (
                 <Frame
-                        label={t("ui.externalExperimental")}
                         title={t("ui.externalTitle")}
                         lead={t("ui.externalLead")}
                         titleRef={titleRef}
@@ -268,7 +267,6 @@ const EnrollCertificate = ({ ext, titleRef, onRestart }: { ext: ExternalBootCont
         const vendor = firmwareVendor(snap?.machineIdentity?.boardManufacturer ?? null);
         return (
                 <Frame
-                        label={t("ui.externalExperimental")}
                         title={t("ui.externalEnrollTitle")}
                         lead={t("ui.externalEnrollLead")}
                         titleRef={titleRef}
@@ -320,7 +318,6 @@ const Blocked = ({ ext, titleRef, onFirmwareRestart }: { ext: ExternalBootContro
         if (first === "enrollCertificate") return <EnrollCertificate ext={ext} titleRef={titleRef} onRestart={onFirmwareRestart} />;
         return (
                 <Frame
-                        label={t("ui.externalExperimental")}
                         title={t(blockedIds[first].title)}
                         lead={t(blockedIds[first].lead)}
                         titleRef={titleRef}

@@ -77,7 +77,7 @@ readonly DECODED="$(node -e '
   console.log(report.availableMmio.filter((span) => span.start >= 2 ** 32).map((span) => `${hex(span.start)}-${hex(span.end)}`).join(","));
 ' "${RUN}/model/NvStrapsDiagnostic.json")"
 "${TOOL}" plan "${RUN}/model/NvStrapsDiagnostic.json" 0 1 0 0 8192 \
-  '\EFI\NvStraps\Next.efi' "${MODEL}/NvStrapsHandoffProbe.efi" --cold-boot-experimental "${RUN}/plan.json" \
+  '\EFI\NvStraps\Next.efi' "${MODEL}/NvStrapsHandoffProbe.efi" --cold-boot "${RUN}/plan.json" \
   "--decoded=${DECODED}"
 node tools/check-external-evidence.mjs plan "${RUN}/plan.json"
 "${TOOL}" package "${MODEL}/NvStrapsDiagnostic.efi" "${MODEL}/NvStrapsLoader.efi" "${RUN}/plan.json" "${RUN}/package"
